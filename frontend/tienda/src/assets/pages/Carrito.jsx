@@ -14,6 +14,8 @@ import {
   MapPin,
   CheckCircle2,
   Loader2,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -32,6 +34,8 @@ export default function Carrito() {
     eliminarItem,
     limpiarCarrito,
     cargarCarrito,
+    avisos,
+    descartarAvisos,
   } = useCarrito();
   const montoEnvioGratis = useEnvioGratis();
 
@@ -255,6 +259,21 @@ export default function Carrito() {
       </div>
 
       <div className="display max-w-7xl mx-auto px-4 py-6 sm:py-8 p-4">
+        {/* Productos quitados o ajustados porque cambio el stock */}
+        {avisos.length > 0 && (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex-1 text-sm text-amber-900">
+              <p className="font-semibold mb-1">Tu carrito cambió porque se modificó el stock:</p>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+              </ul>
+            </div>
+            <button type="button" onClick={descartarAvisos} aria-label="Cerrar aviso" className="text-amber-700 hover:text-amber-900">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {items.length === 0 ? (
           <div className="flex flex-col items-center text-center py-12 sm:py-16 px-4">
             <ShoppingBag className="h-16 w-16 sm:h-24 sm:w-24 mb-6 text-gray-300" />

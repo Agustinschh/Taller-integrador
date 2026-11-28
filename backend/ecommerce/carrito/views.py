@@ -49,7 +49,14 @@ class CarritoViewSet(viewsets.ViewSet):
             )
             return cursor.fetchone()
 
-    def _get_lineas_sanitizadas(self, carrito, request):
+    def _get_lineas_sanitizadas(self, carrito, request, avisos=None):
+        """
+        Devuelve los productos del carrito revisados contra el stock actual.
+        El carrito no reserva stock: si un producto se quedo sin stock o se dio
+        de baja se quita, y si queda menos stock se ajusta la cantidad. Cada
+        cambio se agrega a `avisos` para informarle al cliente.
+        """
+        avisos = avisos if avisos is not None else []
         if not carrito:
             return []
 
@@ -73,6 +80,9 @@ class CarritoViewSet(viewsets.ViewSet):
             producto = productos_map.get(prod_id)
             # Se quitan del carrito los productos dados de baja o sin stock
             if not producto or not producto.activo or producto.stock <= 0:
+                nombre = producto.nombre if producto else 'Un producto'
+                motivo = 'se quedó sin stock' if producto and producto.activo else 'ya no está disponible'
+                avisos.append(f'{nombre} {motivo} y se quitó de tu carrito.')
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "DELETE FROM linea_carrito WHERE id_carrito = %s AND id_producto = %s",
@@ -84,6 +94,10 @@ class CarritoViewSet(viewsets.ViewSet):
             precio_unitario = (subtotal / cantidad).quantize(CENTAVO, rounding=ROUND_HALF_UP)
 
             if cantidad > producto.stock:
+                avisos.append(
+                    f'{producto.nombre}: solo quedan {producto.stock} '
+                    f'{"unidad" if producto.stock == 1 else "unidades"}, se ajustó la cantidad.'
+                )
                 cantidad = producto.stock
                 subtotal = (precio_unitario * cantidad).quantize(CENTAVO, rounding=ROUND_HALF_UP)
                 with connection.cursor() as cursor:
@@ -111,7 +125,11 @@ class CarritoViewSet(viewsets.ViewSet):
 
     def list(self, request):
         carrito = self._get_carrito(request)
-        return Response(self._get_lineas_sanitizadas(carrito, request))
+        avisos = []
+        items = self._get_lineas_sanitizadas(carrito, request, avisos)
+        if request.query_params.get('con_avisos') == 'true':
+            return Response({'items': items, 'avisos': avisos})
+        return Response(items)
 
     def create(self, request):
         producto_id = request.data.get('producto') or request.data.get('producto_id')

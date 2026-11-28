@@ -128,11 +128,12 @@ const obtenerTokenValido = async () => {
 };
 
 export const carritoService = {
-  // Obtener items del carrito (no requiere autenticación - permite usuarios anónimos)
+  // Obtener el carrito: { items, avisos }. Los avisos informan productos que
+  // se quitaron o ajustaron porque cambio el stock.
   obtenerCarrito: async () => {
     const makeRequest = async () => {
-      const config = await getFetchConfig(false); // No requiere auth
-      return await fetch(`${API_URL}/carrito/`, config);
+      const config = await getFetchConfig(true);
+      return await fetch(`${API_URL}/carrito/?con_avisos=true`, config);
     };
     
     try {

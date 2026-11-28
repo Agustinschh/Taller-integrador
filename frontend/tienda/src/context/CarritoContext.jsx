@@ -20,6 +20,8 @@ export const CarritoProvider = ({ children }) => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Avisos de productos quitados o ajustados por falta de stock
+  const [avisos, setAvisos] = useState([]);
 
   // Función para verificar si el token está expirado
   const isTokenExpired = (token) => {
@@ -85,13 +87,16 @@ export const CarritoProvider = ({ children }) => {
         return;
       }
 
-      const [itemsData, resumenData] = await Promise.all([
-        carritoService.obtenerCarrito(),
-        carritoService.obtenerResumen()
-      ]);
-      
+      // El resumen se calcula con los mismos items para que los avisos de
+      // stock no se pierdan entre dos pedidos al backend.
+      const { items: itemsData = [], avisos: avisosData = [] } = await carritoService.obtenerCarrito();
       setItems(itemsData);
-      setResumen(resumenData);
+      setResumen({
+        total_items: itemsData.reduce((t, i) => t + i.cantidad, 0),
+        total_precio: itemsData.reduce((t, i) => t + i.subtotal, 0),
+        items_count: itemsData.length,
+      });
+      if (avisosData.length > 0) setAvisos(avisosData);
       
     } catch (error) {
       console.error('Error cargando carrito:', error);
@@ -179,6 +184,8 @@ export const CarritoProvider = ({ children }) => {
     resumen,
     isLoading,
     isAuthenticated,
+    avisos,
+    descartarAvisos: () => setAvisos([]),
     cargarCarrito,
     agregarProducto,
     agregarCombo,

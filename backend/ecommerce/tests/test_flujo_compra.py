@@ -147,6 +147,20 @@ class CarritoTests(BaseBloqueMundo):
         self.login()
         self.assertEqual(self.agregar(self.halcon).data['precio_unitario'], 100000.0)
 
+    def test_carrito_abandonado_avisa_cambios_de_stock(self):
+        self.login()
+        self.agregar(self.halcon, 3)
+        self.agregar(self.yoda, 1)
+        # Mientras el carrito queda abandonado, otros clientes compran
+        Producto.objects.filter(id=self.halcon.id).update(stock=2)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        r = self.client.get('/api/carrito/', {'con_avisos': 'true'})
+        self.assertEqual([(i['id'], i['cantidad']) for i in r.data['items']], [(self.halcon.id, 2)])
+        self.assertEqual(len(r.data['avisos']), 2)
+        self.assertIn('Yoda se quedó sin stock', ' '.join(r.data['avisos']))
+        # La segunda vez el carrito ya esta corregido y no hay avisos nuevos
+        self.assertEqual(self.client.get('/api/carrito/', {'con_avisos': 'true'}).data['avisos'], [])
+
     def test_combo_usa_el_precio_de_la_base(self):
         combo = Combo.objects.create(nombre='Pack', precio=Decimal('90000'))
         ComboProducto.objects.create(combo=combo, producto=self.halcon, cantidad=1)
