@@ -222,11 +222,11 @@ const ProductCard = ({ product }) => {
             }}
           >
             <img
-              src={product.imagen || "/placeholder-product.jpg"}
+              src={product.imagen || "/placeholder-product.svg"}
               alt={product.nombre || "Producto"}
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
               onError={(e) => {
-                e.target.src = "/placeholder-product.jpg";
+                e.target.src = "/placeholder-product.svg";
               }}
             />
 
