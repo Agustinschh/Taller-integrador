@@ -22,7 +22,6 @@ class OfertaSerializer(serializers.ModelSerializer):
             'fecha_fin',
             'precio_con_descuento',
             'is_active',
-            'created_at'
         ]
 
 
@@ -40,6 +39,7 @@ class ComboSerializer(serializers.ModelSerializer):
     items_input = serializers.CharField(write_only=True, required=False)
     precio_original_total = serializers.ReadOnlyField()
     porcentaje_ahorro = serializers.ReadOnlyField()
+    stock = serializers.ReadOnlyField()
     imagen = serializers.ImageField(required=False, allow_null=True)
 
     class Meta:

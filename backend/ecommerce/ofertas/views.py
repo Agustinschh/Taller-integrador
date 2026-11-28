@@ -2,7 +2,6 @@ from rest_framework import generics, permissions
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
-from django.db import models
 from .models import Oferta, Combo
 from .serializers import OfertaSerializer, ComboSerializer
 
@@ -15,9 +14,8 @@ class OfertasActivasListView(generics.ListAPIView):
         now = timezone.now()
         return Oferta.objects.filter(
             activo=True,
-            fecha_inicio__lte=now
-        ).filter(
-            models.Q(fecha_fin__isnull=True) | models.Q(fecha_fin__gte=now)
+            fecha_inicio__lte=now,
+            fecha_fin__gte=now,
         ).select_related('producto', 'producto__categoria', 'producto__edad', 'producto__pelicula')
 
 

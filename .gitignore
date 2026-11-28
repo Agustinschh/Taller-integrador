@@ -43,6 +43,9 @@ htmlcov/
 backend/ecommerce/media/
 media/
 
+# Archivos estaticos generados con collectstatic
+backend/ecommerce/staticfiles/
+
 # ==========================================
 # Logs y Archivos temporales de Sistema / IDE
 # ==========================================
@@ -56,3 +59,7 @@ Thumbs.db
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# Archivos de asistentes de IA
+.claude/
+CLAUDE.md

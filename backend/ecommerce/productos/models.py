@@ -59,7 +59,7 @@ class Producto(models.Model):
     )
     imagen = models.ImageField(upload_to='productos/', blank=True, null=True, db_column='imagen')
     activo = models.BooleanField(default=True, db_column='activo')
-    creado = models.DateTimeField(auto_now_add=True, db_column='creado')
+    creado = models.DateTimeField(auto_now_add=True, db_column='fecha_alta')
 
     class Meta:
         db_table = 'producto'

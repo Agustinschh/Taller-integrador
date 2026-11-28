@@ -15,7 +15,7 @@ class CuponViewSet(viewsets.GenericViewSet):
             return Response({'error': 'Código de cupón es requerido'}, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            cupon = Cupon.objects.get(codigo=codigo.upper())
+            cupon = Cupon.objects.get(codigo=codigo.upper().strip())
             if cupon.is_valid():
                 serializer = CuponSerializer(cupon)
                 return Response(serializer.data, status=status.HTTP_200_OK)

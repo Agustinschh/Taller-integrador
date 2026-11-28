@@ -3,8 +3,12 @@ from usuarios.models import Usuario
 
 
 class Orden(models.Model):
+    """
+    Tabla compra del DER. La crea el procedimiento pr_concretar_compra.
+    Los productos estan en linea_compra; el costo y tipo de entrega en envio.
+    """
     ESTADO_CHOICES = [
-        ('pendiente', 'Pendiente'),
+        ('pendiente', 'Pendiente de pago'),
         ('pagado', 'Pagado'),
         ('procesando', 'Procesando'),
         ('enviado', 'Enviado'),
@@ -12,19 +16,17 @@ class Orden(models.Model):
         ('cancelado', 'Cancelado'),
     ]
 
-    METODO_ENTREGA_CHOICES = [
-        ('delivery', 'Delivery a Domicilio'),
-        ('retiro', 'Retiro en Tienda'),
-    ]
+    METODO_ENTREGA_DISPLAY = {
+        'delivery': 'Envío a domicilio',
+        'retiro': 'Retiro en el local',
+    }
 
     id = models.AutoField(primary_key=True, db_column='id_compra')
     fecha = models.DateTimeField(auto_now_add=True, db_column='fecha')
     usuario = models.ForeignKey(
         Usuario,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='ordenes',
-        null=True,
-        blank=True,
         db_column='id_usuario',
     )
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0, db_column='subtotal')
@@ -38,25 +40,11 @@ class Orden(models.Model):
         related_name='ordenes',
         db_column='id_cupon',
     )
-
-    session_key = models.CharField(max_length=40, null=True, blank=True, db_column='session_key')
-    email_invitado = models.EmailField(null=True, blank=True, db_column='email_invitado')
-    nombre_invitado = models.CharField(max_length=100, null=True, blank=True, db_column='nombre_invitado')
-    telefono_invitado = models.CharField(max_length=20, null=True, blank=True, db_column='telefono_invitado')
-    direccion_invitado = models.TextField(null=True, blank=True, db_column='direccion_invitado')
-    metodo_entrega = models.CharField(
-        max_length=20,
-        choices=METODO_ENTREGA_CHOICES,
-        default='delivery',
-        verbose_name='Método de Entrega',
-        db_column='metodo_entrega',
-    )
-    costo_envio = models.DecimalField(max_digits=10, decimal_places=2, default=0, db_column='costo_envio')
     estado = models.CharField(
-        max_length=30,
+        max_length=20,
         choices=ESTADO_CHOICES,
         default='pendiente',
-        verbose_name='Estado de la Orden',
+        verbose_name='Estado de la compra',
         db_column='estado',
     )
 
@@ -64,28 +52,40 @@ class Orden(models.Model):
         db_table = 'compra'
         managed = False
         ordering = ['-fecha']
+        verbose_name = 'Compra'
+        verbose_name_plural = 'Compras'
 
     def __str__(self):
-        if self.usuario:
-            return f"Compra #{self.id} - {self.usuario.username}"
-        return f"Compra #{self.id} - Invitado ({self.email_invitado})"
+        return f"Compra #{self.id} - {self.usuario}"
+
+    def _envio(self):
+        try:
+            return self.envio
+        except Exception:
+            return None
+
+    @property
+    def costo_envio(self):
+        envio = self._envio()
+        return envio.costo if envio else 0
+
+    @property
+    def metodo_entrega(self):
+        envio = self._envio()
+        return envio.tipo if envio else 'delivery'
+
+    def get_metodo_entrega_display(self):
+        return self.METODO_ENTREGA_DISPLAY.get(self.metodo_entrega, self.metodo_entrega)
 
     @property
     def direccion_envio(self):
-        if self.usuario:
-            return self.usuario.direccion
-        return self.direccion_invitado
+        envio = self._envio()
+        return envio.direccion if envio else self.usuario.direccion
 
     @property
     def email_contacto(self):
-        if self.usuario:
-            return self.usuario.email
-        return self.email_invitado
+        return self.usuario.email
 
     @property
     def nombre_completo(self):
-        if self.usuario:
-            if self.usuario.first_name and self.usuario.last_name:
-                return f"{self.usuario.first_name} {self.usuario.last_name}"
-            return self.usuario.username
-        return self.nombre_invitado
+        return self.usuario.get_full_name() or self.usuario.email

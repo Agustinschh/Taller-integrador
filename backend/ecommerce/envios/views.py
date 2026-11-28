@@ -7,7 +7,7 @@ from .serializers import EnvioSerializer
 from .correo_argentino import calcular_cotizacion_correo_argentino
 
 
-class EnvioViewSet(viewsets.ModelViewSet):
+class EnvioViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = EnvioSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -42,10 +42,7 @@ def cotizar_envio(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    monto_envio_gratis = 50000.0
-    config = ConfiguracionEnvio.objects.first()
-    if config and config.monto_envio_gratis:
-        monto_envio_gratis = float(config.monto_envio_gratis)
+    monto_envio_gratis = float(ConfiguracionEnvio.monto_gratis())
 
     # 1. Consultar la función PostgreSQL calcular_costo_envio(p_codigo_postal)
     with connection.cursor() as cursor:
@@ -61,15 +58,15 @@ def cotizar_envio(request):
 
     aplica_gratis = cotizacion.get('envio_gratis_activo', False)
     costo_domicilio_final = 0 if aplica_gratis else costo_pg
-    costo_sucursal_final = 0 if aplica_gratis else max(0, costo_pg - 1000)
 
-    for opcion in cotizacion.get('opciones', []):
+    # La base registra dos formas de entrega (tabla envio, tipo_entrega):
+    # envio a domicilio y retiro en el local. El costo del domicilio sale
+    # de calcular_costo_envio(), que es el mismo que cobra pr_concretar_compra.
+    cotizacion['opciones'] = [o for o in cotizacion.get('opciones', []) if o['id'] != 'correo_sucursal']
+    for opcion in cotizacion['opciones']:
         if opcion['id'] == 'correo_domicilio':
             opcion['costo'] = costo_domicilio_final
             opcion['costo_original'] = costo_pg
-        elif opcion['id'] == 'correo_sucursal':
-            opcion['costo'] = costo_sucursal_final
-            opcion['costo_original'] = max(0, costo_pg - 1000)
 
     cotizacion['costo'] = costo_domicilio_final
     cotizacion['costo_envio'] = costo_domicilio_final

@@ -9,7 +9,7 @@ class CategoriaSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
-class CategoriaViewSet(viewsets.ModelViewSet):
+class CategoriaViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Categoria.objects.filter(activo=True)
     serializer_class = CategoriaSerializer
     pagination_class = None  

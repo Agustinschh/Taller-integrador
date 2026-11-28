@@ -3,13 +3,16 @@ from ordenes.models import Orden
 
 
 class Envio(models.Model):
-    ESTADO_MAP = {
-        'pendiente': 'PREPARACION',
-        'preparacion': 'PREPARACION',
-        'en_camino': 'EN_CAMINO',
-        'enviado': 'EN_CAMINO',
-        'entregado': 'ENTREGADO',
-    }
+    """Tabla envio del DER (una por compra)."""
+    ESTADO_CHOICES = [
+        ('PREPARACION', 'En preparación'),
+        ('EN_CAMINO', 'En camino'),
+        ('ENTREGADO', 'Entregado'),
+    ]
+    TIPO_CHOICES = [
+        ('delivery', 'Envío a domicilio'),
+        ('retiro', 'Retiro en el local'),
+    ]
 
     id = models.AutoField(primary_key=True, db_column='id_envio')
     orden = models.OneToOneField(
@@ -20,43 +23,37 @@ class Envio(models.Model):
     )
     direccion = models.CharField(max_length=150, db_column='direccion_destino')
     costo = models.DecimalField(max_digits=10, decimal_places=2, default=0, db_column='costo')
-    estado = models.CharField(max_length=30, default='PREPARACION', db_column='envio_estado')
-    tipo = models.CharField(max_length=30, default='delivery', db_column='tipo')
-    fecha = models.DateTimeField(auto_now_add=True, db_column='fecha')
+    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='PREPARACION', db_column='envio_estado')
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='delivery', db_column='tipo_entrega')
 
     class Meta:
         db_table = 'envio'
         managed = False
-
-    def save(self, *args, **kwargs):
-        if self.estado:
-            self.estado = self.ESTADO_MAP.get(str(self.estado).lower(), 'PREPARACION')
-        else:
-            self.estado = 'PREPARACION'
-        if self.direccion and len(self.direccion) > 150:
-            self.direccion = self.direccion[:150]
-        super().save(*args, **kwargs)
-
-    @property
-    def usuario(self):
-        return self.orden.usuario if self.orden else None
+        verbose_name = 'Envío'
+        verbose_name_plural = 'Envíos'
 
     def __str__(self):
-        return f"Envio #{self.id} - Compra #{self.orden_id} ({self.estado})"
+        return f"Envío #{self.id} - Compra #{self.orden_id} ({self.get_estado_display()})"
 
 
 class ConfiguracionEnvio(models.Model):
-    costo_base_envio = models.DecimalField(max_digits=10, decimal_places=2, default=3500)
-    monto_envio_gratis = models.DecimalField(max_digits=10, decimal_places=2, default=50000)
+    """
+    Monto a partir del cual el envio es gratis (lo cambia el administrador).
+    El costo base del envio lo calcula la funcion calcular_costo_envio().
+    """
+    id = models.AutoField(primary_key=True, db_column='id_configuracion')
+    monto_envio_gratis = models.DecimalField(max_digits=10, decimal_places=2, default=50000, db_column='monto_envio_gratis')
 
     class Meta:
-        verbose_name = "Configuración de Envío"
-        verbose_name_plural = "Configuraciones de Envío"
+        db_table = 'configuracion_envio'
+        managed = False
+        verbose_name = "Configuración de envío"
+        verbose_name_plural = "Configuración de envío"
 
-    def save(self, *args, **kwargs):
-        if not self.pk and ConfiguracionEnvio.objects.exists():
-            return
-        return super().save(*args, **kwargs)
+    @classmethod
+    def monto_gratis(cls):
+        config = cls.objects.first()
+        return config.monto_envio_gratis if config else 50000
 
     def __str__(self):
-        return "Configuración Global de Envío"
+        return f"Envío gratis desde ${self.monto_envio_gratis:,.0f}"

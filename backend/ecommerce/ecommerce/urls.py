@@ -48,10 +48,6 @@ urlpatterns = [
 
     path('api/pagos/', include('pagos.urls')),
 
-    path('api/analiticas/', include('analitica.urls')),
-
-    path('api/notificaciones/', include('notificaciones.urls')),
-
     path('api/reseñas/', include('reseñas.urls')),
     path('api/resenas/', include('reseñas.urls')),
     path('api/cupones/', include('cupones.urls')),
@@ -59,6 +55,8 @@ urlpatterns = [
 
     path('api/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # Ruta que usa el frontend para renovar la sesion
+    path('api/auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh_frontend'),
 
 
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
