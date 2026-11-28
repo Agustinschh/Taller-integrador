@@ -52,7 +52,7 @@ export default function Carrito() {
   const [opcionEnvioSeleccionada, setOpcionEnvioSeleccionada] = useState("correo_domicilio");
   const [costoEnvioActual, setCostoEnvioActual] = useState(() => {
     const saved = localStorage.getItem("costo_envio");
-    return saved !== null ? parseInt(saved) : 4850;
+    return saved !== null ? parseInt(saved) : 3500;
   });
   const [metodoEntrega, setMetodoEntrega] = useState(() => localStorage.getItem("metodo_entrega") || "delivery");
 
@@ -765,19 +765,11 @@ export default function Carrito() {
                           id: 'correo_domicilio',
                           nombre: 'Correo Argentino - A Domicilio',
                           tipo: 'delivery',
-                          costo: 4850,
+                          // Costo basico de calcular_costo_envio(); el real depende del codigo postal
+                          costo: 3500,
                           tiempo_entrega: '2 a 4 días hábiles',
                           descripcion: 'Entrega en tu domicilio',
                           icono: 'truck'
-                        },
-                        {
-                          id: 'correo_sucursal',
-                          nombre: 'Correo Argentino - Retiro en Sucursal',
-                          tipo: 'sucursal',
-                          costo: 3600,
-                          tiempo_entrega: '1 a 3 días hábiles',
-                          descripcion: 'Retiro en sucursal oficial',
-                          icono: 'building'
                         },
                         {
                           id: 'retiro_tienda',

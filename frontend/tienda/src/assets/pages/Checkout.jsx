@@ -116,7 +116,7 @@ const Checkout = () => {
     if (costoGuardado) {
       return parseInt(costoGuardado);
     }
-    return 4850;
+    return 3500;
   };
 
   const estaEnvioGratis = () => {
