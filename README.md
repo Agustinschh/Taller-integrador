@@ -1,161 +1,99 @@
-# 🛒 Sistema Ecommerce - Fullstack Solution
+# Bloque Mundo - Ecommerce de productos LEGO
 
-![Project Status](https://img.shields.io/badge/Status-Completado-success?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
-![Django](https://img.shields.io/badge/Django-4.2-092E20?style=for-the-badge&logo=django&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?style=for-the-badge&logo=postgresql&logoColor=white)
-![React](https://img.shields.io/badge/React-18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![MercadoPago](https://img.shields.io/badge/MercadoPago-ARS-009EE3?style=for-the-badge&logo=mercadopago&logoColor=white)
+Tienda online para la venta de sets LEGO a nivel nacional. Proyecto integrador de la materia Taller de Integración (Licenciatura en Sistemas de Información).
 
-> **Plataforma de E-commerce integral con procesamiento de pagos reales, cotización dinámica de envíos con Correo Argentino y panel administrativo de gestión de catálogo.**
+- Catálogo con categorías, filtros por edad, película y rango de precio, y disponibilidad de stock.
+- Carrito y compra solo para usuarios registrados.
+- Pago con Mercado Pago (Checkout Pro) y comprobante de compra por email.
+- Costo de envío según el código postal y envío gratis desde un monto configurable.
+- Promociones por período, combos, cupones en porcentaje y favoritos.
+- Comentarios solo de clientes que compraron el producto.
+- Panel de administración para gestionar compras, productos y stock.
 
----
+## Tecnologías
 
-## 🚀 Características Principales
+| Parte | Tecnología |
+|---|---|
+| Backend | Python 3.12, Django 4.2, Django REST Framework, JWT |
+| Base de datos | PostgreSQL 17 o superior (tablas, triggers, vistas y procedimientos en PL/pgSQL) |
+| Frontend | React, Vite, Tailwind CSS |
+| Pagos | Mercado Pago (SDK de Python) |
 
-* **💳 Pasarela de Pagos (Mercado Pago Argentina):**
-  * Procesamiento de pagos reales y pruebas en moneda **ARS**.
-  * Auto-redirección inteligente a la tienda al aprobar el pago.
-  * Sincronización instantánea de órdenes y actualización a estado `pagado`.
-* **🚚 Cotizador de Envíos en Tiempo Real (Correo Argentino):**
-  * Detección automática de zona y provincia por Código Postal (Origen: **CP 3260**, Concepción del Uruguay).
-  * Cotización de opciones: **Envío a Domicilio**, **Retiro en Sucursal** y **Retiro en Local**.
-  * Regla automática de **Envío Gratis** en compras superiores a $50.000.
-* **⚙️ Panel de Administración de Productos (Dashboard):**
-  * CRUD completo en frontend (`/admin/productos`) para usuarios Staff/Admin.
-  * Creación y edición de productos, control de stock, activación/desactivación y carga de imágenes.
-* **🗄️ Base de Datos PostgreSQL 18 (`bloque_mundo`):**
-  * Modelo relacional de 15 tablas de dominio con **7 triggers**, **2 vistas** (`vista_reporte_ventas`, `vista_inventario_critico`), **3 funciones** y **4 procedimientos almacenados** (`pr_agregar_al_carrito`, `pr_concretar_compra`, `pr_gestion_stock`, `pr_destacar_producto`).
-  * Trazabilidad completa de inventario en `movimiento_stock` y reposición automática al cancelar pagos.
-* **📦 Combos y Filtros por Edad / Saga:**
-  * Creación de combos temáticos desde el Panel Admin con precio cerrado prorrateado en el carrito y descuento automático de stock de cada producto incluido al concretar la compra.
-  * Filtros por 5 rangos etarios (`edad`) y 18 sagas/películas (`pelicula`).
-* **🛒 Carrito Persistente Anti-Fantasma:** Sanitización automática de ítems sin stock/inactivos, soporte para usuarios registrados e invitados y cupones de descuento.
-* **📱 Diseño Responsive & Optimizado:** Interfaz adaptada a móviles, tablets y escritorio, con animaciones GSAP y carga eficiente sin peticiones duplicadas.
-* **🧱 Catálogo LEGO®:** Productos cargados desde https://rebrickable.com/
+## Estructura del proyecto
 
----
-
-## 🛠️ Tech Stack
-
-### Backend (API REST)
-* **Python 3.12 / Django 4.2 & Django REST Framework**
-* **PostgreSQL 18 (`psycopg2-binary`)** con triggers, vistas y stored procedures PL/pgSQL
-* **Mercado Pago SDK** (Integración de Checkout Pro y Webhooks)
-
-### Frontend (SPA)
-* **React 18 / Vite**
-* **TailwindCSS / Lucide Icons / GSAP**
-* **Context API & Fetch / Axios**
-
----
-
-## 📂 Estructura del Proyecto
-
-```bash
-Web-Ecommerce-main/
-├── backend/ecommerce/         # API Django, Pagos, Envíos, Productos, Órdenes
-├── frontend/tienda/           # Cliente React, Páginas, Componentes, Servicios
-├── nueva base de datos/       # Scripts SQL PostgreSQL (tablas, triggers, vistas, SPs)
-├── ARQUITECTURA_TECNICA.md    # Especificación técnica y diagramas
-├── EXPLICATIVO_SISTEMA.md     # Manual funcional para negocio
-├── DOCUMENTACION.md           # Documentación integral del sistema
-├── .gitignore                 # Protección de credenciales y entornos
-└── README.md                  # Guía principal
+```
+Taller-integrador/
+├── backend/ecommerce/     API en Django (una app por módulo: productos, carrito, ordenes, pagos, envios, ...)
+│   └── tests/             Pruebas automáticas
+├── database/              Scripts SQL de la base de datos (ver database/README.md)
+└── frontend/tienda/       Tienda en React
 ```
 
----
+## Instalación local
 
-## 🔧 Instalación y Despliegue Local
+Requisitos: Python 3.12, Node.js 20 o superior y PostgreSQL 17 o superior.
 
-### 1. Configuración del Backend (Django + PostgreSQL)
+### 1. Base de datos
+
+La base se crea con los scripts de la carpeta `database/`, en este orden:
 
 ```bash
-# Entrar a la carpeta del backend
+createdb -U postgres bloque_mundo
+psql -U postgres -d bloque_mundo -f database/01_creacion_bbdd_reglas_controles.sql
+psql -U postgres -d bloque_mundo -f database/03_creacion_triggers.sql
+psql -U postgres -d bloque_mundo -f database/05_vistas_consultas.sql
+psql -U postgres -d bloque_mundo -f database/06_stored_procedures_funciones.sql
+psql -U postgres -d bloque_mundo -f database/08_catalogo_tienda.sql
+```
+
+Si PostgreSQL no usa el puerto 5432, agregar `-p <puerto>` a cada comando. También se pueden ejecutar los scripts desde pgAdmin (Query Tool), en el mismo orden.
+
+### 2. Backend
+
+```bash
 cd backend/ecommerce
-
-# Activar entorno virtual del proyecto
-venv\Scripts\activate      # En Windows
-# source venv/bin/activate  # En Linux/Mac
-
-# Instalar dependencias (incluye psycopg2-binary)
+python3 -m venv venv
+source venv/bin/activate          # En Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-# Iniciar servidor de desarrollo
-.\venv\Scripts\python.exe manage.py runserver
+cp .env.example .env              # Completar la contraseña de PostgreSQL y las credenciales de Mercado Pago
+python manage.py migrate          # Crea solo las tablas internas de Django (sesiones, admin)
+python manage.py createsuperuser  # Crear los administradores (se pide email y contraseña)
+python manage.py runserver
 ```
-El backend correrá en `http://localhost:8000` conectado a PostgreSQL (`bloque_mundo`).
 
----
+La API queda en `http://127.0.0.1:8000/api/` y la documentación de los endpoints en `http://127.0.0.1:8000/api/swagger/`. El panel de administración está en `http://127.0.0.1:8000/admin/`.
 
-### 2. Configuración del Frontend (React + Vite)
+### 3. Frontend
+
+En otra terminal:
 
 ```bash
-# Entrar a la carpeta del frontend (en una nueva terminal)
 cd frontend/tienda
 npm install
 npm run dev
 ```
-El frontend correrá en `http://localhost:5173`
 
----
+La tienda queda en `http://localhost:5173`. Vite redirige las llamadas a `/api` al backend.
 
-## 🔑 Variables de Entorno (`.env`)
+## Variables de entorno
 
-Crea un archivo `.env` en `backend/ecommerce/` basado en la plantilla `.env.example`:
+Se configuran en `backend/ecommerce/.env` (ver `.env.example`). Ese archivo no se sube al repositorio.
 
-```env
-SECRET_KEY=tu_clave_secreta_django
-DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1
+| Variable | Para qué sirve |
+|---|---|
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Conexión a PostgreSQL |
+| `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_PUBLIC_KEY` | Credenciales de Mercado Pago (de prueba para desarrollo) |
+| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Envío del comprobante de compra. Si `EMAIL_HOST` queda vacío, el mail se muestra en la consola del servidor |
 
-# Base de Datos PostgreSQL
-DB_NAME=bloque_mundo
-DB_USER=postgres
-DB_PASSWORD=tu_password_postgres
-DB_HOST=127.0.0.1
-DB_PORT=5432
+## Probar un pago
 
-# Mercado Pago
-MERCADOPAGO_ACCESS_TOKEN=tu_access_token
-MERCADOPAGO_PUBLIC_KEY=tu_public_key
-MERCADOPAGO_CURRENCY_ID=ARS
-MERCADOPAGO_SUCCESS_URL=http://localhost:5173/pago/exitoso
-MERCADOPAGO_FAILURE_URL=http://localhost:5173/pago/fallido
-MERCADOPAGO_PENDING_URL=http://localhost:5173/pago/pendiente
+Con credenciales de prueba de Mercado Pago, al pagar hay que iniciar sesión en Mercado Pago con el usuario comprador de prueba de la cuenta (lo tiene el equipo, no se publica en el repositorio) o usar las tarjetas de prueba de la documentación de Mercado Pago.
 
-# Correo Argentino
-CORREO_ARGENTINO_CP_ORIGEN=3260
+## Pruebas automáticas
+
+```bash
+cd backend/ecommerce
+python manage.py test
 ```
 
----
-
-
-
-
-zorrita, para probarlo tenes que ejecutar todo esto: 
-
-**para levantar el backend**
-  cd backend/ecommerce
-  pip install -r requirements.txt
-  python manage.py runserver
-
-**para levantar el frontend**
-  cd frontend/tienda
-  npm install
-  npm run dev
-
-para la base de datos: 
-**editar o visualizar base de datos con monitor de django: http://127.0.0.1:8000/admin/login/?next=admin/
-Usuario: agustinsch__ 
-Contraseña: admin1234
-
-Hay un solo usuario cargado como admin, que es: 
-Usuario: agustinsch__ 
-Contraseña: Agustin1234
-
-tenes una cuenta de mercado pago con 50000 pesos en credidos para probar, compra algo barato para que no se te acaben, hay un baby yoda a $1  
-usuario: TESTUSER7387977382543333699 
-contraseña: jRy4PCGjRi
-codigo de verificacion: 782482 (si le pones para enviar un correo como verificacion)
-
+Las pruebas crean una base temporal con los scripts de `database/`, así que también verifican los triggers y procedimientos almacenados.
