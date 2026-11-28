@@ -78,11 +78,11 @@ export function Footer() {
                                 </div>
                                 <div className="flex items-center justify-center md:justify-start gap-3" style={{ color: '#FFFFFF' }}>
                                     <Phone className="h-5 w-5 flex-shrink-0" style={{ color: '#FFFFFF' }} />
-                                    <span className="text-sm sm:text-base">+56 9 12345678</span>
+                                    <span className="text-sm sm:text-base">+54 3442 123456</span>
                                 </div>
                                 <div className="flex items-center justify-center md:justify-start gap-3" style={{ color: '#FFFFFF' }}>
                                     <Mail className="h-5 w-5 flex-shrink-0" style={{ color: '#FFFFFF' }} />
-                                    <span className="text-sm sm:text-base">contacto@bloquemundo.cl</span>
+                                    <span className="text-sm sm:text-base">contacto@bloquemundo.com.ar</span>
                                 </div>
                             </div>
                             

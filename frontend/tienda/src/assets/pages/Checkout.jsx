@@ -460,7 +460,7 @@ const Checkout = () => {
             {step === 2 && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2" style={{ color: '#D0E1F9' }}>
+                  <CardTitle className="flex items-center gap-2" style={{ color: '#283655' }}>
                     <ShoppingBag className="h-5 w-5" />
                     Resumen del Pedido
                   </CardTitle>
