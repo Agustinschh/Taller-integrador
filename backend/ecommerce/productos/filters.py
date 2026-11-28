@@ -8,6 +8,7 @@ class ProductoFilter(django_filters.FilterSet):
     precio_max = django_filters.NumberFilter(field_name="precio", lookup_expr='lte')
     en_stock = django_filters.BooleanFilter(method='filter_en_stock')
     categorias__nombre = django_filters.CharFilter(method='filter_categoria_nombre')
+    categoria = django_filters.CharFilter(field_name='categoria__nombre', lookup_expr='iexact')
     destacado = django_filters.BooleanFilter(field_name="destacado")
     pelicula = django_filters.CharFilter(method='filter_pelicula_saga')
     saga = django_filters.CharFilter(method='filter_pelicula_saga')
@@ -15,7 +16,7 @@ class ProductoFilter(django_filters.FilterSet):
 
     class Meta:
         model = Producto
-        fields = ['destacado', 'pelicula', 'saga', 'edad']
+        fields = ['destacado', 'categoria', 'pelicula', 'saga', 'edad']
 
     def filter_en_stock(self, queryset, name, value):
         if value:

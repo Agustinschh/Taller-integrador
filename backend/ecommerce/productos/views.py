@@ -4,8 +4,8 @@ from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import connection
-from .models import Producto
-from .serializers import ProductoSerializer
+from .models import Producto, Edad, Pelicula
+from .serializers import ProductoSerializer, EdadSerializer, PeliculaSerializer
 from .filters import ProductoFilter
 
 
@@ -96,3 +96,17 @@ class ProductoViewSet(viewsets.ModelViewSet):
             for r in rows
         ]
         return Response(data)
+
+
+class EdadViewSet(viewsets.ReadOnlyModelViewSet):
+    """Rangos de edad (tabla edad) para el menu y los filtros."""
+    queryset = Edad.objects.all()
+    serializer_class = EdadSerializer
+    pagination_class = None
+
+
+class PeliculaViewSet(viewsets.ReadOnlyModelViewSet):
+    """Peliculas (tabla pelicula) para el menu y los filtros."""
+    queryset = Pelicula.objects.all()
+    serializer_class = PeliculaSerializer
+    pagination_class = None

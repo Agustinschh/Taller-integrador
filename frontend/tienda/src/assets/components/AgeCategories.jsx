@@ -69,7 +69,7 @@ export default function AgeCategories() {
   const navigate = useNavigate();
 
   const handleSelectAge = (range) => {
-    navigate(`/TodosProductos?edad=${encodeURIComponent(range.range)}`);
+    navigate(`/productos?edad=${encodeURIComponent(range.range)}`);
   };
 
   return (

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, Menu, X, User, Heart, Home } from 'lucide-react';
+import { Search, ShoppingBag, Menu, X, User, Heart } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
@@ -9,15 +9,9 @@ import { useCarrito } from '../../context/CarritoContext';
 import { useDeseos } from '../../context/DeseosContext';
 import API_BASE_URL from '../../config';
 import gsap from 'gsap';
+import { MenuEscritorio, MenuMovil } from './MenuPrincipal';
 
 
-const categories = [
-  { name: 'Star Wars™', slug: 'star-wars', path: '/categoria/star-wars' },
-  { name: 'Harry Potter™', slug: 'harry-potter', path: '/categoria/harry-potter' },
-  { name: 'Destacados', slug: 'destacados', path: '/destacados?destacados=true' },
-  { name: 'Combos', slug: 'combos', path: '/combos' },
-  { name: 'Ofertas', slug: 'ofertas', path: '/TodasOfertas' }
-];
 
 export function Header({ onSearchResults }) {
   const navigate = useNavigate();
@@ -254,14 +248,6 @@ export function Header({ onSearchResults }) {
     navigate('/');
   };
 
-  const handleCategoryClick = (category) => {
-    setIsMenuOpen(false);
-    if (category.path) {
-      navigate(category.path);
-    } else {
-      navigate(`/categoria/${category.slug}`);
-    }
-  };
 
   useEffect(() => {
     if (headerCursorRef.current) {
@@ -557,67 +543,13 @@ export function Header({ onSearchResults }) {
         </div>
 
         {/* Navegación de escritorio */}
-        <nav className="hidden md:block border-t" style={{ borderColor: '#38b100ff' }}>
-          <div className="display flex items-center gap-8 py-3">
-            {/* Botón HOME a la izquierda */}
-            <Button
-              variant="ghost"
-              className="flex items-center gap-2 transition-colors ml-8 btn-menu-home"
-              style={{ color: '#000000ff' }}
-              onMouseOver={e => {
-                    e.currentTarget.style.color = 'var(--color-life-background)';
-                    e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-              }}
-              onMouseOut={e => {
-                e.currentTarget.style.color = '#000000ff';
-                e.currentTarget.style.backgroundColor = 'transparent';
-              }}
-              onClick={handleLogoClick}
-            >
-              <Home className="h-4 w-4" />
-              Inicio
-            </Button>
-            
-            {/* Categorías centradas - Ocultas en móvil, visibles en desktop */}
-            <div className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 flex-1 overflow-x-auto">
-              {categories.map((category) => (
-                <Button
-                  key={category.slug}
-                  variant="ghost"
-                  className="transition-colors whitespace-nowrap text-sm xl:text-base px-2 xl:px-3 cursor-pointer"
-                  style={{ color: '#000000ff' }}
-                  onMouseOver={e => {
-                    e.currentTarget.style.color = 'var(--color-life-background)';
-                    e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.color = '#000000ff';
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                  onClick={() => handleCategoryClick(category)}
-                >
-                  {category.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </nav>
+        <MenuEscritorio />
       </div>
 
       {/* Navegación móvil */}
       {isMenuOpen && (
         <nav className="md:hidden border-t py-4" style={{ borderColor: '#f6dae7' }}>
           <div className="display flex flex-col gap-2 px-4">
-            {/* Botón HOME en móvil */}
-            <Button
-              variant="ghost"
-              className="justify-start"
-              style={{ color: '#000000ff' }}
-              onClick={handleLogoClick}
-            >
-              <Home className="h-4 w-4 mr-2" />
-              Inicio
-            </Button>
             {isStaff && (
               <Button
                 variant="ghost"
@@ -636,25 +568,7 @@ export function Header({ onSearchResults }) {
               <User className="h-4 w-4 mr-2" />
               Mi Cuenta
             </Button>
-            {categories.map((category) => (
-              <Button
-                key={category.slug}
-                variant="ghost"
-                className="justify-start"
-                style={{ color: '#000000ff' }}
-                onMouseOver={e => {
-                  e.currentTarget.style.color = '#0c0002ff';
-                  e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-                }}
-                onMouseOut={e => {
-                  e.currentTarget.style.color = '#070001ff';
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                }}
-                onClick={() => handleCategoryClick(category)}
-              >
-                {category.name}
-              </Button>
-            ))}
+            <MenuMovil onNavegar={(path) => { setIsMenuOpen(false); navigate(path); }} />
           </div>
         </nav>
       )}
