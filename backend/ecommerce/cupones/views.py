@@ -1,8 +1,9 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from .models import Cupon
-from .serializers import CuponSerializer
+from .serializers import CuponSerializer, CuponAdminSerializer
 
 class CuponViewSet(viewsets.GenericViewSet):
     permission_classes = [permissions.AllowAny]
@@ -23,3 +24,18 @@ class CuponViewSet(viewsets.GenericViewSet):
                 return Response({'error': 'El cupón no es válido o ha expirado'}, status=status.HTTP_400_BAD_REQUEST)
         except Cupon.DoesNotExist:
             return Response({'error': 'Cupón no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+
+
+
+class CuponAdminViewSet(viewsets.ModelViewSet):
+    """Cupones de descuento para el panel de administracion."""
+    serializer_class = CuponAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    pagination_class = None
+    queryset = Cupon.objects.order_by('-fecha_fin')
+
+    def perform_destroy(self, instance):
+        # Un cupon que ya se uso en una compra se conserva como historial
+        if instance.ordenes.exists():
+            raise ValidationError({'error': 'No se puede eliminar: el cupón ya se usó en una compra.'})
+        instance.delete()

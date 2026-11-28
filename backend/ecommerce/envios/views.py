@@ -74,3 +74,25 @@ def cotizar_envio(request):
     cotizacion['envio_gratis'] = aplica_gratis
 
     return Response(cotizacion, status=status.HTTP_200_OK)
+
+
+@api_view(['GET', 'PUT'])
+@permission_classes([permissions.AllowAny])
+def configuracion_envio(request):
+    """
+    GET (publico): monto a partir del cual el envio es gratis.
+    PUT (administradores): cambia ese monto.
+    """
+    config = ConfiguracionEnvio.objects.first() or ConfiguracionEnvio.objects.create()
+    if request.method == 'PUT':
+        if not (request.user.is_authenticated and request.user.is_staff):
+            return Response({'error': 'Solo administradores.'}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            monto = float(request.data.get('monto_envio_gratis'))
+            if monto < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response({'error': 'Ingresá un monto válido.'}, status=status.HTTP_400_BAD_REQUEST)
+        config.monto_envio_gratis = monto
+        config.save()
+    return Response({'monto_envio_gratis': float(config.monto_envio_gratis)})

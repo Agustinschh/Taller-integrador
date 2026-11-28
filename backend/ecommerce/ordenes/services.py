@@ -86,3 +86,39 @@ def enviar_comprobante(orden):
     except Exception as e:
         # Un error de email no debe frenar la confirmacion del pago
         logger.error(f"No se pudo enviar el comprobante de la compra #{orden.id}: {e}")
+
+
+# Estados que el administrador puede asignar a una compra pagada, y el
+# estado del envio que corresponde a cada uno.
+ESTADOS_ADMIN = {
+    'procesando': 'PREPARACION',
+    'enviado': 'EN_CAMINO',
+    'entregado': 'ENTREGADO',
+}
+
+
+def cambiar_estado_admin(orden, estado):
+    """
+    Cambio de estado hecho por un administrador.
+    - Una compra pagada avanza a procesando, enviado o entregado.
+    - Una compra pendiente (sin pagar) se puede cancelar: se repone el stock.
+    Devuelve un mensaje de error o None si el cambio se hizo.
+    """
+    from envios.models import Envio
+
+    if estado == 'cancelado':
+        if orden.estado != 'pendiente':
+            return 'Solo se pueden cancelar compras pendientes de pago.'
+        cancelar_orden(orden)
+        return None
+
+    if estado not in ESTADOS_ADMIN:
+        return 'Estado no válido.'
+    if orden.estado in ('pendiente', 'cancelado'):
+        return 'La compra todavía no está pagada o fue cancelada.'
+
+    with transaction.atomic():
+        orden.estado = estado
+        orden.save(update_fields=['estado'])
+        Envio.objects.filter(orden=orden).update(estado=ESTADOS_ADMIN[estado])
+    return None

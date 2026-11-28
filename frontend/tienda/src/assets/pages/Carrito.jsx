@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useEnvioGratis, formatearMonto } from "../../hooks/useEnvioGratis";
 import {
   ShoppingBag,
   Plus,
@@ -32,6 +33,7 @@ export default function Carrito() {
     limpiarCarrito,
     cargarCarrito,
   } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
 
   const [isUpdating, setIsUpdating] = useState({});
   const [isRemoving, setIsRemoving] = useState(null);
@@ -119,7 +121,7 @@ export default function Carrito() {
 
   const estaEnvioGratis = () => {
     const totalProductos = resumen.total_precio || 0;
-    return totalProductos >= 50000 && metodoEntrega !== "retiro";
+    return totalProductos >= montoEnvioGratis && metodoEntrega !== "retiro";
   };
 
   const calcularTotal = () => {
@@ -829,7 +831,7 @@ export default function Carrito() {
                         HAS DESBLOQUEADO EL ENVÍO GRATIS
                       </p>
                       <p className="text-green-600 text-xs mt-1">
-                        Compras sobre $50.000 tienen envío gratuito
+                        Compras sobre {formatearMonto(montoEnvioGratis)} tienen envío gratuito
                       </p>
                     </div>
                   )}

@@ -169,7 +169,7 @@ export const adminService = {
   // Obtener Reporte Completo de Ventas
   obtenerReporteVentas: async () => {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/ordenes/reporte_ventas/`, {
+    const response = await fetch(`${API_URL}/ordenes/ordenes/reporte_ventas/`, {
       method: 'GET',
       headers
     });
@@ -258,4 +258,51 @@ export const adminService = {
     }
     return true;
   }
+};
+
+// Pedidos del panel de administracion (compras, promociones, cupones y envio).
+// Devuelve los datos o lanza un Error con el mensaje del backend.
+const adminRequest = async (path, { method = 'GET', body } = {}) => {
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: await getAuthHeaders(),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const mensaje = data.error || data.detail
+      || Object.entries(data).map(([campo, errores]) => `${campo}: ${[].concat(errores).join(' ')}`).join(' | ')
+      || `Error ${response.status}`;
+    throw new Error(mensaje);
+  }
+  return data;
+};
+
+export const panelService = {
+  // Compras
+  listarCompras: (estado = '', buscar = '') =>
+    adminRequest(`/ordenes/admin/?${new URLSearchParams({ ...(estado && { estado }), ...(buscar && { buscar }) })}`),
+  cambiarEstadoCompra: (id, estado) =>
+    adminRequest(`/ordenes/admin/${id}/cambiar_estado/`, { method: 'POST', body: { estado } }),
+
+  // Promociones
+  listarPromociones: () => adminRequest('/ofertas/admin/promociones/'),
+  crearPromocion: (datos) => adminRequest('/ofertas/admin/promociones/', { method: 'POST', body: datos }),
+  editarPromocion: (id, datos) => adminRequest(`/ofertas/admin/promociones/${id}/`, { method: 'PATCH', body: datos }),
+  eliminarPromocion: (id) => adminRequest(`/ofertas/admin/promociones/${id}/`, { method: 'DELETE' }),
+
+  // Cupones
+  listarCupones: () => adminRequest('/cupones/admin/'),
+  crearCupon: (datos) => adminRequest('/cupones/admin/', { method: 'POST', body: datos }),
+  editarCupon: (id, datos) => adminRequest(`/cupones/admin/${id}/`, { method: 'PATCH', body: datos }),
+  eliminarCupon: (id) => adminRequest(`/cupones/admin/${id}/`, { method: 'DELETE' }),
+
+  // Envio gratis
+  obtenerConfiguracionEnvio: () => adminRequest('/envios/configuracion/'),
+  guardarConfiguracionEnvio: (monto) =>
+    adminRequest('/envios/configuracion/', { method: 'PUT', body: { monto_envio_gratis: monto } }),
+
+  // Productos para elegir en una promocion
+  listarProductos: () => adminRequest('/productos/?admin_view=true'),
 };

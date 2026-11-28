@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useCarrito } from '../../context/CarritoContext';
 import { ordenService, carritoService, mercadoPagoService } from '../../services/carritoService';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -10,6 +11,7 @@ import API_BASE_URL from '../../config';
 
 const Checkout = () => {
   const { items, resumen, isAuthenticated, isLoading } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
   const [step, setStep] = useState(1);
   const [processing, setProcessing] = useState(false);
   const [ordenCreada, setOrdenCreada] = useState(null);
@@ -105,7 +107,7 @@ const Checkout = () => {
   const calcularCostoEnvio = () => {
     if (ordenCreada?.costo_envio !== undefined) return ordenCreada.costo_envio;
     const totalProductos = resumen.total_precio || 0;
-    const envioGratisDesbloqueado = totalProductos >= 50000;
+    const envioGratisDesbloqueado = totalProductos >= montoEnvioGratis;
     
     if (formData.metodo_entrega === 'retiro' || opcionEnvioSeleccionada === 'retiro_tienda') return 0;
     if (envioGratisDesbloqueado) return 0;
@@ -119,7 +121,7 @@ const Checkout = () => {
 
   const estaEnvioGratis = () => {
     const totalProductos = resumen.total_precio || 0;
-    return totalProductos >= 50000 && formData.metodo_entrega !== 'retiro';
+    return totalProductos >= montoEnvioGratis && formData.metodo_entrega !== 'retiro';
   };
 
 
@@ -595,7 +597,7 @@ const Checkout = () => {
                       HAS DESBLOQUEADO EL ENVÍO GRATIS
                     </p>
                     <p className="text-green-600 text-xs mt-1">
-                      Compras sobre $50.000 tienen envío gratuito
+                      Compras sobre {formatearMonto(montoEnvioGratis)} tienen envío gratuito
                     </p>
                   </div>
                 )}

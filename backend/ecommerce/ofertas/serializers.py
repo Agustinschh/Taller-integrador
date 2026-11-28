@@ -25,6 +25,38 @@ class OfertaSerializer(serializers.ModelSerializer):
         ]
 
 
+class PromocionAdminSerializer(serializers.ModelSerializer):
+    """Alta y edicion de promociones desde el panel de administracion."""
+    producto_nombre = serializers.CharField(source='producto.nombre', read_only=True)
+    producto_precio = serializers.DecimalField(source='producto.precio', max_digits=10, decimal_places=2, read_only=True)
+    precio_con_descuento = serializers.ReadOnlyField()
+    vigente = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Oferta
+        fields = [
+            'id', 'producto', 'producto_nombre', 'producto_precio', 'descripcion',
+            'porcentaje_descuento', 'fecha_inicio', 'fecha_fin', 'activo',
+            'precio_con_descuento', 'vigente',
+        ]
+        extra_kwargs = {'producto': {'required': True, 'allow_null': False}}
+
+    def get_vigente(self, obj):
+        return obj.is_active()
+
+    def validate_porcentaje_descuento(self, value):
+        if not 1 <= value <= 100:
+            raise serializers.ValidationError('El descuento debe estar entre 1 y 100.')
+        return value
+
+    def validate(self, data):
+        inicio = data.get('fecha_inicio', getattr(self.instance, 'fecha_inicio', None))
+        fin = data.get('fecha_fin', getattr(self.instance, 'fecha_fin', None))
+        if inicio and fin and fin <= inicio:
+            raise serializers.ValidationError({'fecha_fin': 'La fecha de fin debe ser posterior a la de inicio.'})
+        return data
+
+
 class ComboProductoSerializer(serializers.ModelSerializer):
     producto = ProductoSerializer(read_only=True)
     producto_id = serializers.IntegerField(write_only=True, required=False)

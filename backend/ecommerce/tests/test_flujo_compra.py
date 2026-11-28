@@ -314,3 +314,71 @@ class EnvioCotizacionTests(BaseBloqueMundo):
             esperado = float(cursor.fetchone()[0])
         self.assertEqual(r.data['costo_envio'], esperado)
         self.assertNotIn('correo_sucursal', [o['id'] for o in r.data['opciones']])
+
+
+class PanelAdministracionTests(BaseBloqueMundo):
+    """Pestañas del panel de la tienda: compras, promociones, cupones y envío."""
+
+    def crear_compra(self):
+        self.login()
+        self.agregar(self.yoda)
+        orden_id = self.comprar().data['orden_id']
+        self.login(self.admin)
+        return orden_id
+
+    def test_solo_administradores(self):
+        self.login()
+        for url in ['/api/ordenes/admin/', '/api/ofertas/admin/promociones/', '/api/cupones/admin/']:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        r = self.client.put('/api/envios/configuracion/', {'monto_envio_gratis': 1}, format='json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_gestionar_estado_de_compras(self):
+        orden_id = self.crear_compra()
+        url = f'/api/ordenes/admin/{orden_id}/cambiar_estado/'
+        # Una compra sin pagar no se puede marcar como enviada
+        self.assertEqual(self.client.post(url, {'estado': 'enviado'}, format='json').status_code, 400)
+        Orden.objects.filter(id=orden_id).update(estado='pagado')
+        r = self.client.post(url, {'estado': 'enviado'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data['estado'], 'enviado')
+        self.assertEqual(Envio.objects.get(orden_id=orden_id).estado, 'EN_CAMINO')
+        self.assertEqual(len(self.client.get('/api/ordenes/admin/', {'estado': 'enviado'}).data), 1)
+
+    def test_cancelar_compra_pendiente_repone_stock(self):
+        orden_id = self.crear_compra()
+        r = self.client.post(f'/api/ordenes/admin/{orden_id}/cambiar_estado/', {'estado': 'cancelado'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.yoda.refresh_from_db()
+        self.assertEqual(self.yoda.stock, 1)
+
+    def test_crear_promocion_por_periodo(self):
+        self.login(self.admin)
+        datos = {
+            'producto': self.halcon.id, 'descripcion': 'Black Friday', 'porcentaje_descuento': 20,
+            'fecha_inicio': (timezone.now() - timedelta(hours=1)).isoformat(),
+            'fecha_fin': (timezone.now() + timedelta(days=3)).isoformat(), 'activo': True,
+        }
+        r = self.client.post('/api/ofertas/admin/promociones/', datos, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(r.data['vigente'])
+        self.assertEqual(len(self.client.get('/api/ofertas/').data), 1)
+        datos['fecha_fin'] = datos['fecha_inicio']
+        self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 400)
+
+    def test_crear_cupon(self):
+        self.login(self.admin)
+        r = self.client.post('/api/cupones/admin/', {
+            'codigo': 'verano15', 'porcentaje_descuento': 15,
+            'fecha_fin': (timezone.now() + timedelta(days=10)).isoformat(),
+        }, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['codigo'], 'VERANO15')
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.post('/api/cupones/validar/', {'codigo': 'VERANO15'}, format='json').status_code, 200)
+
+    def test_monto_de_envio_gratis_configurable(self):
+        self.login(self.admin)
+        r = self.client.put('/api/envios/configuracion/', {'monto_envio_gratis': 80000}, format='json')
+        self.assertEqual(r.data['monto_envio_gratis'], 80000.0)
+        self.assertEqual(ConfiguracionEnvio.monto_gratis(), Decimal('80000'))

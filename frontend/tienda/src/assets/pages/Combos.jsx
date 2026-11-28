@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package, Sparkles, ShoppingBag, Check, ShieldCheck, Tag, Zap, Filter, Search, Grid3X3, List } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -20,6 +21,7 @@ const Combos = () => {
   const [addedSuccessId, setAddedSuccessId] = useState(null);
 
   const { agregarCombo } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
 
   useEffect(() => {
     const fetchCombosAndProducts = async () => {
@@ -211,7 +213,7 @@ const Combos = () => {
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10">
                   <Package className="h-4 w-4 text-blue-400" />
-                  <span>Envío Gratis sobre $50.000</span>
+                  <span>Envío Gratis sobre {formatearMonto(montoEnvioGratis)}</span>
                 </div>
               </div>
             </div>

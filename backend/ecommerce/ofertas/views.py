@@ -1,9 +1,9 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, viewsets
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.pagination import PageNumberPagination
 from django.utils import timezone
 from .models import Oferta, Combo
-from .serializers import OfertaSerializer, ComboSerializer
+from .serializers import OfertaSerializer, ComboSerializer, PromocionAdminSerializer
 
 
 class OfertasActivasListView(generics.ListAPIView):
@@ -82,3 +82,11 @@ class ComboDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         instance.delete()
+
+
+class PromocionAdminViewSet(viewsets.ModelViewSet):
+    """Promociones (vigentes y vencidas) para el panel de administracion."""
+    serializer_class = PromocionAdminSerializer
+    permission_classes = [permissions.IsAdminUser]
+    pagination_class = None
+    queryset = Oferta.objects.select_related('producto').order_by('-fecha_inicio')

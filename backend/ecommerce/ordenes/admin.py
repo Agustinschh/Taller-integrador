@@ -3,7 +3,7 @@ from django.db import connection
 from django.utils.html import format_html
 
 from .models import Orden
-from .services import cancelar_orden
+from .services import cancelar_orden, cambiar_estado_admin
 from envios.models import Envio
 from pagos.models import Pago
 
@@ -104,13 +104,7 @@ class OrdenAdmin(admin.ModelAdmin):
     productos.short_description = "Productos"
 
     def _cambiar_estado(self, request, queryset, estado, estado_envio=None):
-        count = 0
-        for orden in queryset.exclude(estado__in=['pendiente', 'cancelado']):
-            orden.estado = estado
-            orden.save(update_fields=['estado'])
-            if estado_envio:
-                Envio.objects.filter(orden=orden).update(estado=estado_envio)
-            count += 1
+        count = sum(1 for orden in queryset if cambiar_estado_admin(orden, estado) is None)
         self.message_user(request, f'{count} compras actualizadas a "{estado}". Las pendientes o canceladas no se modifican.')
 
     @admin.action(description="Marcar como procesando")

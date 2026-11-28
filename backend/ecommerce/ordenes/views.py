@@ -1,13 +1,13 @@
 from decimal import Decimal
 
-from django.db import connection, transaction
+from django.db import connection, models, transaction
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import Orden
 from .serializers import OrdenSerializer, obtener_lineas_compra
-from .services import cancelar_orden
+from .services import cancelar_orden, cambiar_estado_admin
 from carrito.models import Carrito
 from pagos.models import Pago
 from envios.models import Envio, ConfiguracionEnvio
@@ -211,3 +211,36 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
             'ordenes_recientes': OrdenSerializer(ordenes.order_by('-fecha')[:15], many=True, context={'request': request}).data,
             'vista_reporte_ventas': reporte_vista,
         })
+
+
+class AdminOrdenViewSet(viewsets.ReadOnlyModelViewSet):
+    """Gestion de compras desde el panel de administracion de la tienda."""
+    serializer_class = OrdenSerializer
+    permission_classes = [permissions.IsAdminUser]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Orden.objects.select_related('usuario', 'envio', 'cupon').order_by('-fecha')
+        estado = self.request.query_params.get('estado')
+        if estado:
+            qs = qs.filter(estado=estado)
+        buscar = (self.request.query_params.get('buscar') or '').strip()
+        if buscar:
+            filtro = (
+                models.Q(usuario__email__icontains=buscar)
+                | models.Q(usuario__first_name__icontains=buscar)
+                | models.Q(usuario__last_name__icontains=buscar)
+            )
+            if buscar.lstrip('#').isdigit():
+                filtro |= models.Q(id=int(buscar.lstrip('#')))
+            qs = qs.filter(filtro)
+        return qs
+
+    @action(detail=True, methods=['post'])
+    def cambiar_estado(self, request, pk=None):
+        orden = self.get_object()
+        error = cambiar_estado_admin(orden, request.data.get('estado'))
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+        orden.refresh_from_db()
+        return Response(self.get_serializer(orden).data)

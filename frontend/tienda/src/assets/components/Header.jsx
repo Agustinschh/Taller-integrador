@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useNavigate } from 'react-router-dom';
 import { Search, ShoppingBag, Menu, X, User, Heart } from 'lucide-react';
 import { Button } from './ui/button';
@@ -25,6 +26,7 @@ export function Header({ onSearchResults }) {
   const [showSearchResults, setShowSearchResults] = useState(false);
 
   const { resumen: carritoResumen } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
   const { resumen: deseosResumen } = useDeseos();
   
   const subMenuRef = useRef(null);
@@ -299,7 +301,7 @@ export function Header({ onSearchResults }) {
       />
       
       <div className="display py-2 px-3 sm:px-4 text-center text-xs sm:text-sm font-bold relative z-10" style={{ background: 'var(--color-life-principal)', color: 'var(--color-life-background)' }}>
-        <p> Envío gratis en compras sobre $50.000 </p>
+        <p> Envío gratis en compras sobre {formatearMonto(montoEnvioGratis)} </p>
       </div>
 
       
