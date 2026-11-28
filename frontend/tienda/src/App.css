@@ -1,7 +1,9 @@
+/* La app ocupa todo el ancho de la ventana; cada pagina limita el ancho
+   de su contenido con sus propios contenedores. */
 #root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   text-align: center;
 }
 
