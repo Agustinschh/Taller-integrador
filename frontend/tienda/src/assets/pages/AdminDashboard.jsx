@@ -1083,7 +1083,7 @@ const AdminDashboard = () => {
                               </Badge>
                             ) : Number(prod.stock) <= 5 ? (
                               <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 font-semibold">
-                                Bajo stock ({prod.stock})
+                                Stock bajo ({prod.stock})
                               </Badge>
                             ) : (
                               <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 font-semibold">
