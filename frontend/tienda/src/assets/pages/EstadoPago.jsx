@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
+import { useSearchParams, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Check, X, Clock, AlertCircle, Home, ShoppingBag } from 'lucide-react';
@@ -12,7 +12,9 @@ const EstadoPago = () => {
   const navigate = useNavigate();
   const { ordenId } = useParams();
   const { cargarCarrito } = useCarrito();
-  const [estado, setEstado] = useState('verificando');
+  // Si viene del checkout, el pago ya fue verificado y se muestra directo
+  const estadoVerificado = useLocation().state?.estadoVerificado;
+  const [estado, setEstado] = useState(estadoVerificado || 'verificando');
   const [datosPago, setDatosPago] = useState(null);
   const [error, setError] = useState('');
 
@@ -28,6 +30,11 @@ const EstadoPago = () => {
 
     if (currentPath.includes('/pago/procesar/') && ordenId) {
       procesarPago();
+    } else if (estadoVerificado) {
+      localStorage.removeItem('costo_envio');
+      localStorage.removeItem('metodo_entrega');
+      if (cargarCarrito) cargarCarrito();
+      if (external_reference) setDatosPago({ external_reference, status: estadoVerificado === 'exitoso' ? 'approved' : 'rejected' });
     } else {
       verificarEstadoPago();
     }

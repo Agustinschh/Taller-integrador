@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useCarrito } from '../../context/CarritoContext';
 import { ordenService, carritoService, mercadoPagoService } from '../../services/carritoService';
@@ -12,6 +13,7 @@ import API_BASE_URL from '../../config';
 const Checkout = () => {
   const { items, resumen, isAuthenticated, isLoading } = useCarrito();
   const montoEnvioGratis = useEnvioGratis();
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [processing, setProcessing] = useState(false);
   const [ordenCreada, setOrdenCreada] = useState(null);
@@ -239,14 +241,19 @@ const Checkout = () => {
           // Se cierra la ventana de Mercado Pago y se vuelve a la tienda
           try { ventanaMP.current?.close(); } catch { /* la ventana ya estaba cerrada */ }
           window.focus();
-          window.location.href = `/pago/${r.estado_orden === 'cancelado' ? 'fallido' : 'exitoso'}?external_reference=${ordenCreada.id}`;
+          // Se pasa el resultado ya verificado para que la pantalla del pago no
+          // vuelva a cargar ni muestre "Verificando pago..." por un instante
+          const aprobado = r.estado_orden !== 'cancelado';
+          navigate(`/pago/${aprobado ? 'exitoso' : 'fallido'}?external_reference=${ordenCreada.id}`, {
+            state: { estadoVerificado: aprobado ? 'exitoso' : 'rechazado' },
+          });
         }
       } catch (e) {
         console.warn('No se pudo verificar el pago todavía', e);
       }
     }, 4000);
     return () => clearInterval(intervalo);
-  }, [redirigiendoMP, ordenCreada?.id]);
+  }, [redirigiendoMP, ordenCreada?.id, navigate]);
 
   const handleFinalizarCompra = async () => {
     if (processing || (ordenCreada && ordenCreada.mercadopago_ready)) return;
