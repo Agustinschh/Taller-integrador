@@ -92,7 +92,7 @@ class CatalogoTests(BaseBloqueMundo):
     def test_filtros_por_edad_pelicula_y_precio(self):
         ids = lambda r: {p['id'] for p in r.data}
         self.assertEqual(ids(self.client.get('/api/productos/', {'edad': '18+'})), {self.halcon.id})
-        self.assertEqual(ids(self.client.get('/api/productos/', {'pelicula': 'Star Wars'})), {self.halcon.id, self.yoda.id})
+        self.assertEqual(ids(self.client.get('/api/productos/', {'pelicula': 'Star Wars'})), {self.halcon.id})
         self.assertEqual(ids(self.client.get('/api/productos/', {'precio_min': 50000, 'precio_max': 150000})), {self.halcon.id})
 
     def test_listado_por_categoria(self):

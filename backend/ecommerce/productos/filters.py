@@ -35,42 +35,10 @@ class ProductoFilter(django_filters.FilterSet):
         ).distinct()
 
     def filter_pelicula_saga(self, queryset, name, value):
+        """Productos de una pelicula o franquicia (tabla pelicula)."""
         if not value:
             return queryset
-        val = value.strip()
-        saga_keywords = {
-            'star wars': ['star wars'],
-            'harry potter': ['harry potter', 'fantastic beasts', 'hogwarts'],
-            'marvel': ['marvel', 'infinity saga', 'spider-man', 'spiderman', 'iron man', 'avengers', 'x-men', 'guardians of the galaxy'],
-            'dc / batman': ['batman', 'dc comics', 'super heroes dc', 'superman', 'justice league', 'dc'],
-            'dc': ['batman', 'dc comics', 'super heroes dc', 'superman', 'justice league', 'dc'],
-            'batman': ['batman', 'dc comics', 'the lego batman movie'],
-            'jurassic world': ['jurassic'],
-            'super mario': ['mario'],
-            'el señor de los anillos': ['lord of the rings', 'hobbit', 'señor de los anillos'],
-            'disney': ['disney', 'frozen', 'toy story', 'mickey', 'princess'],
-            'minecraft': ['minecraft'],
-            'ninjago': ['ninjago'],
-            'technic': ['technic'],
-            'speed champions': ['speed champions'],
-            'city': ['city', 'police', 'town'],
-            'friends': ['friends'],
-            'pokémon': ['pok'],
-            'pokemon': ['pok'],
-            'fortnite': ['fortnite'],
-            'one piece': ['one piece'],
-            'animal crossing': ['animal crossing'],
-        }
-
-        keywords = saga_keywords.get(val.lower(), [val])
-        q_obj = models.Q()
-        for kw in keywords:
-            q_obj |= (
-                models.Q(pelicula__nombre__icontains=kw)
-                | models.Q(categoria__nombre__icontains=kw)
-                | models.Q(nombre__icontains=kw)
-            )
-        return queryset.filter(q_obj).distinct()
+        return queryset.filter(pelicula__nombre__iexact=value.strip())
 
     def filter_edad(self, queryset, name, value):
         if not value:
