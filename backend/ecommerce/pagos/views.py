@@ -29,6 +29,37 @@ def consultar_pago_mp(payment_id):
     return None
 
 
+def buscar_pago_aprobado(orden):
+    """
+    Busca en Mercado Pago un pago aprobado para la compra (external_reference
+    = id de la compra). Sirve cuando el cliente no vuelve a la tienda despues
+    de pagar. Devuelve el pago aprobado o None.
+    """
+    try:
+        sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
+        respuesta = sdk.payment().search({
+            'external_reference': str(orden.id), 'sort': 'date_created', 'criteria': 'desc',
+        })
+        pagos = respuesta.get('response', {}).get('results', []) if respuesta.get('status') == 200 else []
+    except Exception as e:
+        logger.error(f"Error buscando pagos de la compra #{orden.id} en Mercado Pago: {e}")
+        return None
+    return next((p for p in pagos if p.get('status') == 'approved'), None)
+
+
+def verificar_ordenes_pendientes(ordenes):
+    """
+    Confirma las compras pendientes que ya tienen un pago aprobado en
+    Mercado Pago. Los pagos rechazados no se aplican aca: el cliente puede
+    reintentar el pago con la misma compra.
+    """
+    for orden in ordenes:
+        if orden.estado == 'pendiente':
+            pago = buscar_pago_aprobado(orden)
+            if pago:
+                confirmar_pago(orden, pago.get('id'), pago.get('payment_type_id'))
+
+
 def orden_de_pago(payment):
     """Busca la compra a la que corresponde un pago (external_reference = id_compra)."""
     referencia = str(payment.get('external_reference') or '').replace('orden_', '')
@@ -144,6 +175,22 @@ class PagoViewSet(viewsets.GenericViewSet):
         """
         payment_id = request.data.get('payment_id')
         payment = consultar_pago_mp(payment_id)
+
+        # Sin numero de pago (por ejemplo, el cliente volvio sin pasar por
+        # Mercado Pago): se busca un pago aprobado de la compra.
+        referencia = str(request.data.get('external_reference') or '').replace('orden_', '')
+        if not payment and referencia.isdigit():
+            orden = Orden.objects.filter(id=int(referencia)).first()
+            if orden:
+                verificar_ordenes_pendientes([orden])
+                orden.refresh_from_db()
+                aprobada = orden.estado not in ('pendiente', 'cancelado')
+                return Response({
+                    'status': 'approved' if aprobada else 'pending',
+                    'orden_id': orden.id,
+                    'estado_orden': orden.estado,
+                }, status=status.HTTP_200_OK)
+
         if not payment:
             return Response({
                 'status': 'no_verificado',
@@ -160,6 +207,20 @@ class PagoViewSet(viewsets.GenericViewSet):
             'orden_id': orden.id,
             'estado_orden': orden.estado,
         }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], url_path='verificar',
+            permission_classes=[permissions.IsAuthenticated])
+    def verificar(self, request):
+        """
+        La tienda lo consulta mientras el cliente paga en otra pestaña.
+        Si Mercado Pago ya aprobo el pago, la compra queda pagada.
+        """
+        orden = Orden.objects.filter(id=request.data.get('orden_id')).first()
+        if not orden or (orden.usuario_id != request.user.id and not request.user.is_staff):
+            return Response({'error': 'Compra no encontrada'}, status=status.HTTP_404_NOT_FOUND)
+        verificar_ordenes_pendientes([orden])
+        orden.refresh_from_db()
+        return Response({'orden_id': orden.id, 'estado_orden': orden.estado})
 
     @action(detail=False, methods=['post'], url_path='webhook',
             permission_classes=[permissions.AllowAny])

@@ -64,7 +64,7 @@ const EstadoPago = () => {
         const response = await fetch(`${API_BASE_URL}/pagos/pagos/confirmar-retorno/`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ payment_id: payment_id || '' })
+          body: JSON.stringify({ payment_id: payment_id || '', external_reference: external_reference || '' })
         });
         const data = await response.json();
         estadoMP = data.status;

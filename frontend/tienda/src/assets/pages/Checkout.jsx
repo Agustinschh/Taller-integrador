@@ -202,15 +202,38 @@ const Checkout = () => {
   };
 
 
+  // El pago se abre en otra pestaña y esta queda esperando la confirmación.
+  // Así, aunque el cliente no vuelva desde Mercado Pago, cuando el pago se
+  // aprueba la tienda muestra la compra completada y redirige al inicio.
   const irAMercadoPago = () => {
     const initPoint = ordenCreada?.init_point || ordenCreada?.sandbox_init_point;
-    if (initPoint) {
-      setRedirigiendoMP(true);
-      window.location.href = initPoint;
-    } else {
+    if (!initPoint) {
       setErrors({ general: 'No se encontró el enlace de pago de MercadoPago' });
+      return;
+    }
+    setRedirigiendoMP(true);
+    const ventana = window.open(initPoint, '_blank');
+    if (!ventana) {
+      // Si el navegador bloquea la pestaña nueva, se paga en esta misma
+      window.location.href = initPoint;
     }
   };
+
+  useEffect(() => {
+    if (!redirigiendoMP || !ordenCreada?.id) return undefined;
+    const intervalo = setInterval(async () => {
+      try {
+        const r = await mercadoPagoService.verificarPago(ordenCreada.id);
+        if (r.estado_orden && r.estado_orden !== 'pendiente') {
+          clearInterval(intervalo);
+          window.location.href = `/pago/${r.estado_orden === 'cancelado' ? 'fallido' : 'exitoso'}?external_reference=${ordenCreada.id}`;
+        }
+      } catch (e) {
+        console.warn('No se pudo verificar el pago todavía', e);
+      }
+    }, 4000);
+    return () => clearInterval(intervalo);
+  }, [redirigiendoMP, ordenCreada?.id]);
 
   const handleFinalizarCompra = async () => {
     if (processing || (ordenCreada && ordenCreada.mercadopago_ready)) return;
@@ -461,7 +484,7 @@ const Checkout = () => {
                             Tu orden está lista para el pago
                           </p>
                           <p className="text-xs text-blue-700">
-                            Serás redirigido a la pasarela segura de MercadoPago para pagar con tarjeta, débito o dinero en cuenta.
+                            Se abre la pasarela segura de Mercado Pago en una pestaña nueva para pagar con tarjeta, débito o dinero en cuenta.
                           </p>
                         </div>
 
@@ -472,8 +495,22 @@ const Checkout = () => {
                           style={{ backgroundColor: '#009ee3' }}
                         >
                           <CreditCard className="h-5 w-5" />
-                          {redirigiendoMP ? 'Redirigiendo a MercadoPago...' : 'Pagar con Mercado Pago'}
+                          {redirigiendoMP ? 'Esperando la confirmación del pago...' : 'Pagar con Mercado Pago'}
                         </Button>
+
+                        {redirigiendoMP && (
+                          <div className="text-center text-sm text-gray-600 space-y-2">
+                            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
+                            <p>Completá el pago en la pestaña de Mercado Pago. Cuando se apruebe, esta página se actualiza sola.</p>
+                            <button
+                              type="button"
+                              onClick={() => window.open(ordenCreada.init_point || ordenCreada.sandbox_init_point, '_blank')}
+                              className="text-blue-700 underline"
+                            >
+                              Volver a abrir Mercado Pago
+                            </button>
+                          </div>
+                        )}
                         
                         <div className="text-center pt-2">
                           <Button

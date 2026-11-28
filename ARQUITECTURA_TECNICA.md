@@ -103,11 +103,14 @@ Las tablas con clave primaria compuesta (`linea_carrito` y `linea_compra`) no ti
 
 1. El cliente agrega productos al carrito (`POST /api/carrito/`).
 2. Confirma la compra (`POST /api/ordenes/ordenes/crear_orden_usuario/`). `pr_concretar_compra` crea la compra, sus líneas, el pago en `PENDIENTE` y el envío, y los triggers descuentan el stock. La compra queda en estado `pendiente`.
-3. El backend crea la preferencia de pago (`POST /api/pagos/pagos/crear-preferencia/`) y el cliente paga en la página de Mercado Pago.
-4. Al volver a la tienda, el frontend llama a `POST /api/pagos/pagos/confirmar-retorno/` con el número de pago. El backend consulta ese pago a Mercado Pago:
-   - aprobado: la compra pasa a `pagado`, el pago a `APROBADO` y se envía el comprobante por email;
+3. El backend crea la preferencia de pago (`POST /api/pagos/pagos/crear-preferencia/`). El checkout abre Mercado Pago en una pestaña nueva y el cliente paga ahí.
+4. Mientras tanto, la pestaña de la tienda consulta cada 4 segundos `POST /api/pagos/pagos/verificar/`, y el backend busca en Mercado Pago un pago aprobado para esa compra. Cuando lo encuentra, la compra pasa a `pagado`, el pago a `APROBADO`, se envía el comprobante por email y la tienda muestra el pago aprobado y redirige al inicio.
+5. Si el cliente vuelve desde Mercado Pago (en producción, con HTTPS, Mercado Pago redirige solo), el frontend llama a `POST /api/pagos/pagos/confirmar-retorno/`, que consulta el pago a Mercado Pago:
+   - aprobado: se confirma la compra como en el paso 4;
    - rechazado: la compra se cancela y el trigger 3 repone el stock.
-5. El administrador avanza la compra a `procesando`, `enviado` y `entregado` desde el panel.
+
+   Además, el historial de compras del cliente y la pestaña Compras del panel verifican con Mercado Pago las compras pendientes, por si el cliente cerró todo antes de la confirmación.
+6. El administrador avanza la compra a `procesando`, `enviado` y `entregado` desde el panel.
 
 ## 4. Frontend
 
@@ -158,6 +161,7 @@ Acceso: **Público** (sin iniciar sesión), **Cliente** (usuario autenticado), *
 | POST | `ordenes/ordenes/cancelar_orden_pendiente/` | Cliente | Cancelar una compra pendiente de pago |
 | GET | `ordenes/ordenes/reporte_ventas/` | Admin | Reporte de ventas |
 | POST | `pagos/pagos/crear-preferencia/` | Cliente | Crear el pago en Mercado Pago |
+| POST | `pagos/pagos/verificar/` | Cliente | Consultar si la compra ya tiene un pago aprobado en Mercado Pago |
 | POST | `pagos/pagos/confirmar-retorno/` | Público | Confirmar el pago al volver de Mercado Pago (se verifica con Mercado Pago) |
 | POST | `pagos/pagos/webhook/` | Público | Notificación de Mercado Pago |
 | GET | `ordenes/admin/` | Admin | Todas las compras (`?estado=`, `?buscar=`) |

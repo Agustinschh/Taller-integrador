@@ -32,6 +32,9 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['get'])
     def historial(self, request):
+        from pagos.views import verificar_ordenes_pendientes
+        # Si el cliente pago pero no volvio a la tienda, se confirma aca
+        verificar_ordenes_pendientes(Orden.objects.filter(usuario=request.user, estado='pendiente')[:5])
         ordenes = self.get_queryset().order_by('-fecha')
         return Response(self.get_serializer(ordenes, many=True).data)
 
@@ -218,6 +221,12 @@ class AdminOrdenViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = OrdenSerializer
     permission_classes = [permissions.IsAdminUser]
     pagination_class = None
+
+    def list(self, request, *args, **kwargs):
+        from pagos.views import verificar_ordenes_pendientes
+        # Las compras pendientes recientes se verifican con Mercado Pago
+        verificar_ordenes_pendientes(Orden.objects.filter(estado='pendiente').order_by('-fecha')[:10])
+        return super().list(request, *args, **kwargs)
 
     def get_queryset(self):
         qs = Orden.objects.select_related('usuario', 'envio', 'cupon').order_by('-fecha')

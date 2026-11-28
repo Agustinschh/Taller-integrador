@@ -45,6 +45,13 @@ class BaseBloqueMundo(APITestCase):
         )
         cls.admin = Usuario.objects.create_superuser(email='admin@test.com', password='ClaveSegura123')
 
+    def setUp(self):
+        super().setUp()
+        # Las pruebas no consultan a Mercado Pago de verdad
+        parche = patch('pagos.views.buscar_pago_aprobado', return_value=None)
+        self.buscar_pago = parche.start()
+        self.addCleanup(parche.stop)
+
     def login(self, usuario=None):
         self.client.force_authenticate(user=usuario or self.cliente)
 
@@ -247,6 +254,7 @@ class CompraTests(BaseBloqueMundo):
 
 class PagoTests(BaseBloqueMundo):
     def setUp(self):
+        super().setUp()
         self.login()
         self.agregar(self.yoda)
         self.orden_id = self.comprar().data['orden_id']
@@ -258,7 +266,7 @@ class PagoTests(BaseBloqueMundo):
             r = self.client.post('/api/pagos/pagos/confirmar-retorno/', {
                 'external_reference': self.orden_id, 'status': 'approved', 'payment_id': '123',
             }, format='json')
-        self.assertEqual(r.data['status'], 'no_verificado')
+        self.assertNotEqual(r.data['status'], 'approved')
         self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pendiente')
 
     def test_pago_aprobado_por_mercado_pago_y_comprobante_por_email(self):
@@ -270,6 +278,21 @@ class PagoTests(BaseBloqueMundo):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn(f'#{self.orden_id}', mail.outbox[0].subject)
         self.assertEqual(mail.outbox[0].to, ['cliente@test.com'])
+
+    def test_la_tienda_detecta_el_pago_sin_volver_de_mercado_pago(self):
+        # El cliente paga en otra pestaña y nunca vuelve a la tienda
+        self.buscar_pago.return_value = {'id': 777, 'status': 'approved', 'payment_type_id': 'account_money'}
+        self.login()
+        r = self.client.post('/api/pagos/pagos/verificar/', {'orden_id': self.orden_id}, format='json')
+        self.assertEqual(r.data['estado_orden'], 'pagado')
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_otro_cliente_no_puede_verificar_la_compra(self):
+        otro = Usuario.objects.create_user(email='otro@test.com', password='ClaveSegura123',
+                                           first_name='O', last_name='T', direccion='X 1', codigo_postal='3260')
+        self.login(otro)
+        r = self.client.post('/api/pagos/pagos/verificar/', {'orden_id': self.orden_id}, format='json')
+        self.assertEqual(r.status_code, 404)
 
     def test_pago_rechazado_cancela_y_repone_stock(self):
         pago_mp = {'id': 5, 'status': 'rejected', 'external_reference': str(self.orden_id)}

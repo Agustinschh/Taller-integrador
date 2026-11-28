@@ -314,6 +314,18 @@ export const ordenService = {
 
 // Servicio para MercadoPago siguiendo documentación oficial
 export const mercadoPagoService = {
+  // Consulta si la compra ya fue pagada (el backend le pregunta a Mercado Pago)
+  verificarPago: async (ordenId) => {
+    const config = await getFetchConfig(true);
+    const response = await fetch(`${API_URL}/pagos/pagos/verificar/`, {
+      method: 'POST',
+      ...config,
+      body: JSON.stringify({ orden_id: ordenId })
+    });
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return await response.json();
+  },
+
   // Crear la preferencia de pago de una compra del usuario autenticado
   crearPreferencia: async (ordenId) => {
     const makeRequest = async () => {
