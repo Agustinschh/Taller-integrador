@@ -39,7 +39,7 @@ Taller-integrador/
 │   ├── categorias/              Categorías (líneas de producto)
 │   ├── productos/               Productos, edades, películas y movimientos de stock
 │   ├── carrito/                 Carrito del usuario
-│   ├── ordenes/                 Compras, cambios de estado y comprobante por email
+│   ├── ordenes/                 Compras, cambios de estado y comprobante de compra
 │   ├── pagos/                   Integración con Mercado Pago
 │   ├── envios/                  Envíos, cotización por código postal y envío gratis
 │   ├── ofertas/                 Promociones y combos
@@ -73,7 +73,7 @@ Las tablas con clave primaria compuesta (`linea_carrito` y `linea_compra`) no ti
 | `categorias` | categoria | Categorías activas, con la cantidad de productos de cada una. |
 | `productos` | producto, edad, pelicula, movimiento_stock | Catálogo con filtros por categoría, edad, película, precio y stock. Alta, edición y baja de productos (solo administradores). Reposición de stock con `pr_gestion_stock` y destacados con `pr_destacar_producto`. |
 | `carrito` | carrito, linea_carrito | Carrito del usuario autenticado. Agrega productos con `pr_agregar_al_carrito` y aplica el precio de la promoción vigente. El trigger 5 mantiene `carrito.total`. Al cargarlo, quita los productos sin stock y avisa al cliente. |
-| `ordenes` | compra, linea_compra | Crea la compra con `pr_concretar_compra`, aplica el envío gratis o el retiro en el local, permite cancelar compras pendientes y cambiar el estado desde el panel. Envía el comprobante por email. |
+| `ordenes` | compra, linea_compra | Crea la compra con `pr_concretar_compra`, aplica el envío gratis o el retiro en el local, permite cancelar compras pendientes y cambiar el estado desde el panel. Genera el comprobante de la compra pagada y lo envía por email cuando se pide. |
 | `pagos` | pago | Crea la preferencia de Mercado Pago y confirma el pago consultando a Mercado Pago. |
 | `envios` | envio, configuracion_envio | Cotiza el envío con `calcular_costo_envio` y guarda el monto a partir del cual el envío es gratis. |
 | `ofertas` | promocion, combo, linea_combo | Promociones por período en porcentaje y combos con precio especial. |
@@ -104,7 +104,7 @@ Las tablas con clave primaria compuesta (`linea_carrito` y `linea_compra`) no ti
 1. El cliente agrega productos al carrito (`POST /api/carrito/`).
 2. Confirma la compra (`POST /api/ordenes/ordenes/crear_orden_usuario/`). `pr_concretar_compra` crea la compra, sus líneas, el pago en `PENDIENTE` y el envío, y los triggers descuentan el stock. La compra queda en estado `pendiente`.
 3. El backend crea la preferencia de pago (`POST /api/pagos/pagos/crear-preferencia/`). El checkout abre Mercado Pago en una ventana emergente y el cliente paga ahí.
-4. Mientras tanto, la pestaña de la tienda consulta cada 4 segundos `POST /api/pagos/pagos/verificar/`, y el backend busca en Mercado Pago un pago aprobado para esa compra. Cuando lo encuentra, la compra pasa a `pagado`, el pago a `APROBADO`, se envía el comprobante por email, la tienda cierra la ventana de Mercado Pago, muestra el pago aprobado y redirige al inicio.
+4. Mientras tanto, la pestaña de la tienda consulta cada 4 segundos `POST /api/pagos/pagos/verificar/`, y el backend busca en Mercado Pago un pago aprobado para esa compra. Cuando lo encuentra, la compra pasa a `pagado` y el pago a `APROBADO`; la tienda cierra la ventana de Mercado Pago, muestra el pago aprobado y redirige al inicio.
 5. Si el cliente vuelve desde Mercado Pago (en producción, con HTTPS, Mercado Pago redirige solo), el frontend llama a `POST /api/pagos/pagos/confirmar-retorno/`, que consulta el pago a Mercado Pago:
    - aprobado: se confirma la compra como en el paso 4;
    - rechazado: la compra se cancela y el trigger 3 repone el stock.
@@ -159,6 +159,8 @@ Acceso: **Público** (sin iniciar sesión), **Cliente** (usuario autenticado), *
 | GET | `ordenes/ordenes/historial/` | Cliente | Historial de compras |
 | GET | `ordenes/ordenes/{id}/` | Cliente | Detalle de una compra |
 | POST | `ordenes/ordenes/cancelar_orden_pendiente/` | Cliente | Cancelar una compra pendiente de pago |
+| GET | `ordenes/ordenes/{id}/comprobante/` | Cliente / Admin | Comprobante de una compra pagada (HTML para ver, imprimir o guardar como PDF) |
+| POST | `ordenes/ordenes/{id}/enviar_comprobante/` | Cliente / Admin | Enviar el comprobante al email del cliente |
 | GET | `ordenes/ordenes/reporte_ventas/` | Admin | Reporte de ventas |
 | POST | `pagos/pagos/crear-preferencia/` | Cliente | Crear el pago en Mercado Pago |
 | POST | `pagos/pagos/verificar/` | Cliente | Consultar si la compra ya tiene un pago aprobado en Mercado Pago |
@@ -183,4 +185,4 @@ cd backend/ecommerce
 python manage.py test
 ```
 
-El ejecutor de pruebas (`ecommerce/test_runner.py`) crea una base PostgreSQL temporal con los scripts de `database/`, por lo que las pruebas también verifican los triggers y procedimientos. Las pruebas (`tests/test_flujo_compra.py`) cubren registro e inicio de sesión, catálogo y filtros, carrito y promociones, compra (stock, envío por código postal, envío gratis, retiro, cupones y cancelación), pagos con Mercado Pago simulado y comprobante por email, comentarios, favoritos y el panel de administración.
+El ejecutor de pruebas (`ecommerce/test_runner.py`) crea una base PostgreSQL temporal con los scripts de `database/`, por lo que las pruebas también verifican los triggers y procedimientos. Las pruebas (`tests/test_flujo_compra.py`) cubren registro e inicio de sesión, catálogo y filtros, carrito y promociones, compra (stock, envío por código postal, envío gratis, retiro, cupones y cancelación), pagos con Mercado Pago simulado, comprobante (ver y enviar por email), comentarios, favoritos y el panel de administración.

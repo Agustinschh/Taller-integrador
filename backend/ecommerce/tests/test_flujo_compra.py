@@ -269,15 +269,14 @@ class PagoTests(BaseBloqueMundo):
         self.assertNotEqual(r.data['status'], 'approved')
         self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pendiente')
 
-    def test_pago_aprobado_por_mercado_pago_y_comprobante_por_email(self):
+    def test_pago_aprobado_por_mercado_pago(self):
         pago_mp = {'id': 999, 'status': 'approved', 'external_reference': str(self.orden_id), 'payment_type_id': 'credit_card'}
         with patch('pagos.views.consultar_pago_mp', return_value=pago_mp):
             r = self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '999'}, format='json')
         self.assertEqual(r.data['estado_orden'], 'pagado')
         self.assertEqual(Pago.objects.get(orden_id=self.orden_id).estado, 'APROBADO')
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn(f'#{self.orden_id}', mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ['cliente@test.com'])
+        # El comprobante no se envia solo: se envia con el boton
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_la_tienda_detecta_el_pago_sin_volver_de_mercado_pago(self):
         # El cliente paga en otra pestaña y nunca vuelve a la tienda
@@ -285,7 +284,6 @@ class PagoTests(BaseBloqueMundo):
         self.login()
         r = self.client.post('/api/pagos/pagos/verificar/', {'orden_id': self.orden_id}, format='json')
         self.assertEqual(r.data['estado_orden'], 'pagado')
-        self.assertEqual(len(mail.outbox), 1)
 
     def test_otro_cliente_no_puede_verificar_la_compra(self):
         otro = Usuario.objects.create_user(email='otro@test.com', password='ClaveSegura123',
@@ -302,12 +300,33 @@ class PagoTests(BaseBloqueMundo):
         self.yoda.refresh_from_db()
         self.assertEqual(self.yoda.stock, 1)
 
-    def test_el_comprobante_se_envia_una_sola_vez(self):
+    def test_el_pago_se_confirma_una_sola_vez(self):
         pago_mp = {'id': 999, 'status': 'approved', 'external_reference': str(self.orden_id)}
         with patch('pagos.views.consultar_pago_mp', return_value=pago_mp):
-            self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '999'}, format='json')
+            r1 = self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '999'}, format='json')
             self.client.post('/api/pagos/pagos/webhook/', {'type': 'payment', 'data': {'id': '999'}}, format='json')
+        self.assertEqual(r1.data['estado_orden'], 'pagado')
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pagado')
+        self.assertEqual(Pago.objects.filter(orden_id=self.orden_id).count(), 1)
+
+    def test_comprobante_ver_y_enviar_por_email(self):
+        url = f'/api/ordenes/ordenes/{self.orden_id}/'
+        self.login()
+        # Sin pagar no hay comprobante
+        self.assertEqual(self.client.get(url + 'comprobante/').status_code, 400)
+        Orden.objects.filter(id=self.orden_id).update(estado='pagado')
+        r = self.client.get(url + 'comprobante/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(f'#{self.orden_id}', r.content.decode())
+        self.assertIn('no es una factura', r.content.decode())
+        r = self.client.post(url + 'enviar_comprobante/')
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['cliente@test.com'])
+        # El administrador tambien puede enviarlo
+        self.login(self.admin)
+        self.assertEqual(self.client.post(url + 'enviar_comprobante/').status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
 
 
 class ComentariosTests(BaseBloqueMundo):

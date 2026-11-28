@@ -15,6 +15,7 @@ import {
   ShoppingBag
 } from 'lucide-react';
 import { ordenesService } from '../../services/ordenesServices';
+import BotonesComprobante from '../components/BotonesComprobante';
 
 export default function OrdenDetalle() {
   const { id } = useParams();
@@ -156,8 +157,9 @@ export default function OrdenDetalle() {
                       Orden #{orden.id}
                     </h1>
                   </div>
-                  <div>
+                  <div className="flex flex-col items-end gap-2">
                     {getEstadoBadge(orden.estado)}
+                    <BotonesComprobante ordenId={orden.id} estado={orden.estado} claro />
                   </div>
                 </div>
               </div>

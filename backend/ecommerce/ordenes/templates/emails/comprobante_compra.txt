@@ -1,6 +1,6 @@
 Bloque Mundo - Comprobante de compra
 
-Hola {{ usuario.get_full_name }}, recibimos el pago de tu compra.
+Hola {{ usuario.get_full_name }}, este es el comprobante de tu compra.
 
 Compra: #{{ orden.id }}
 Fecha: {{ orden.fecha|date:"d/m/Y H:i" }}

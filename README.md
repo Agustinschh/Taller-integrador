@@ -4,7 +4,7 @@ Tienda online para la venta de sets LEGO a nivel nacional. Proyecto integrador d
 
 - Catálogo con categorías, filtros por edad, película y rango de precio, y disponibilidad de stock.
 - Carrito y compra solo para usuarios registrados.
-- Pago con Mercado Pago (Checkout Pro) y comprobante de compra por email.
+- Pago con Mercado Pago (Checkout Pro) y comprobante de compra para descargar o enviar por email.
 - Costo de envío según el código postal y envío gratis desde un monto configurable.
 - Promociones por período, combos, cupones en porcentaje y favoritos.
 - Comentarios solo de clientes que compraron el producto.
@@ -89,7 +89,7 @@ Se configuran en `backend/ecommerce/.env` (ver `.env.example`). Ese archivo no s
 |---|---|
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Conexión a PostgreSQL |
 | `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_PUBLIC_KEY` | Credenciales de Mercado Pago (de prueba para desarrollo) |
-| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Envío del comprobante de compra. Si `EMAIL_HOST` queda vacío, el mail se muestra en la consola del servidor |
+| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Envío del comprobante de compra con el botón "Enviar por email". Si `EMAIL_HOST` queda vacío, el mail se muestra en la consola del servidor |
 
 ## Probar un pago
 

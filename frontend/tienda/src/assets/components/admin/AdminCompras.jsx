@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, ChevronDown, ChevronUp } from 'lucide-react';
 import { panelService } from '../../../services/adminService';
 import { Card, CardContent } from '../ui/card';
+import BotonesComprobante from '../BotonesComprobante';
 
 export const ESTADOS_COMPRA = {
   pendiente: { label: 'Pendiente de pago', clase: 'bg-amber-100 text-amber-800' },
@@ -149,6 +150,9 @@ export default function AdminCompras({ notificar }) {
                       <p><span className="font-semibold text-slate-700">Estado del envío:</span> {c.estado_envio || '-'}</p>
                       <p><span className="font-semibold text-slate-700">Pago (Mercado Pago):</span> {c.estado_pago || '-'}</p>
                       <p>Subtotal {precio(c.subtotal)} · Descuento {precio(c.descuento)} · Envío {precio(c.costo_envio)}</p>
+                      <div className="pt-2">
+                        <BotonesComprobante ordenId={c.id} estado={c.estado} />
+                      </div>
                     </div>
                   </div>
                 )}

@@ -57,15 +57,16 @@ def confirmar_pago(orden, payment_id=None, payment_type=None):
             pago.payment_type = payment_type
         pago.save()
 
-    enviar_comprobante(orden)
     return True
 
 
-def enviar_comprobante(orden):
-    """Envia al cliente el comprobante de la compra por email."""
+ESTADOS_CON_COMPROBANTE = ('pagado', 'procesando', 'enviado', 'entregado')
+
+
+def contexto_comprobante(orden):
     from .serializers import obtener_lineas_compra
 
-    contexto = {
+    return {
         'orden': orden,
         'usuario': orden.usuario,
         'productos': obtener_lineas_compra(orden.id),
@@ -73,6 +74,19 @@ def enviar_comprobante(orden):
         'metodo_entrega': orden.get_metodo_entrega_display(),
         'direccion_envio': orden.direccion_envio,
     }
+
+
+def comprobante_html(orden):
+    """Comprobante de la compra en HTML (para ver, imprimir o guardar como PDF)."""
+    return render_to_string('emails/comprobante_compra.html', contexto_comprobante(orden))
+
+
+def enviar_comprobante(orden):
+    """
+    Envia el comprobante de la compra al email del cliente. Lo usa el boton
+    "Enviar por email". Devuelve True si se envio.
+    """
+    contexto = contexto_comprobante(orden)
     try:
         html = render_to_string('emails/comprobante_compra.html', contexto)
         texto = render_to_string('emails/comprobante_compra.txt', contexto)
@@ -83,9 +97,10 @@ def enviar_comprobante(orden):
             recipient_list=[orden.usuario.email],
             html_message=html,
         )
+        return True
     except Exception as e:
-        # Un error de email no debe frenar la confirmacion del pago
         logger.error(f"No se pudo enviar el comprobante de la compra #{orden.id}: {e}")
+        return False
 
 
 # Estados que el administrador puede asignar a una compra pagada, y el

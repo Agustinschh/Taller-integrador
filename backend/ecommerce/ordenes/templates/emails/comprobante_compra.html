@@ -11,7 +11,7 @@
         </td></tr>
         <tr><td style="padding:24px;">
           <p>Hola <strong>{{ usuario.get_full_name }}</strong>,</p>
-          <p>Recibimos el pago de tu compra. Estos son los datos:</p>
+          <p>Este es el comprobante de tu compra:</p>
           <table width="100%" cellpadding="4" cellspacing="0" style="font-size:14px;margin:16px 0;">
             <tr><td style="color:#64748b;">Compra</td><td><strong>#{{ orden.id }}</strong></td></tr>
             <tr><td style="color:#64748b;">Fecha</td><td>{{ orden.fecha|date:"d/m/Y H:i" }}</td></tr>

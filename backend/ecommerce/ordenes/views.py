@@ -1,13 +1,17 @@
 from decimal import Decimal
 
 from django.db import connection, models, transaction
+from django.http import HttpResponse
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import Orden
 from .serializers import OrdenSerializer, obtener_lineas_compra
-from .services import cancelar_orden, cambiar_estado_admin
+from .services import (
+    ESTADOS_CON_COMPROBANTE, cambiar_estado_admin, cancelar_orden, comprobante_html,
+    enviar_comprobante as enviar_comprobante_email,
+)
 from carrito.models import Carrito
 from pagos.models import Pago
 from envios.models import Envio, ConfiguracionEnvio
@@ -26,7 +30,7 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = Orden.objects.select_related('usuario', 'envio', 'cupon')
-        if self.request.user.is_staff and self.action in ['retrieve', 'detalle_orden']:
+        if self.request.user.is_staff and self.action in ['retrieve', 'detalle_orden', 'comprobante', 'enviar_comprobante']:
             return qs
         return qs.filter(usuario=self.request.user)
 
@@ -55,6 +59,27 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['get'])
     def detalle_orden(self, request, pk=None):
         return Response(self.get_serializer(self.get_object()).data)
+
+    @action(detail=True, methods=['get'])
+    def comprobante(self, request, pk=None):
+        """Comprobante de la compra en HTML, para ver, imprimir o guardar como PDF."""
+        orden = self.get_object()
+        if orden.estado not in ESTADOS_CON_COMPROBANTE:
+            return Response({'error': 'El comprobante está disponible cuando la compra está pagada.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return HttpResponse(comprobante_html(orden), content_type='text/html; charset=utf-8')
+
+    @action(detail=True, methods=['post'])
+    def enviar_comprobante(self, request, pk=None):
+        """Envia el comprobante al email del cliente."""
+        orden = self.get_object()
+        if orden.estado not in ESTADOS_CON_COMPROBANTE:
+            return Response({'error': 'El comprobante está disponible cuando la compra está pagada.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not enviar_comprobante_email(orden):
+            return Response({'error': 'No se pudo enviar el email. Revisá la configuración de email.'},
+                            status=status.HTTP_502_BAD_GATEWAY)
+        return Response({'message': f'Comprobante enviado a {orden.usuario.email}'})
 
     @action(detail=False, methods=['get'])
     def verificar_orden_pendiente(self, request):

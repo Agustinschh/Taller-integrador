@@ -46,13 +46,14 @@ En el carrito, el cliente ingresa su código postal y ve las opciones:
 2. Se crea la compra y se reservan los productos.
 3. El cliente paga en la página de **Mercado Pago**, el único medio de pago, con tarjeta, débito o dinero en cuenta.
 4. Al volver, la tienda verifica el pago con Mercado Pago:
-   - **aprobado**: la compra queda pagada, recibe el **comprobante por email** y es redirigido al inicio;
+   - **aprobado**: la compra queda pagada, se genera el **comprobante de compra**, la ventana de Mercado Pago se cierra sola y el cliente es redirigido al inicio;
    - **rechazado**: la compra se cancela y los productos vuelven a estar disponibles;
    - **pendiente**: queda a la espera de la confirmación de Mercado Pago.
 
 ### Después de la compra
 
 - **Mis compras**: historial con el estado de cada compra (pendiente de pago, pagado, procesando, enviado, entregado o cancelado).
+- **Comprobante**: en el detalle de una compra pagada, "Ver comprobante" lo abre para descargarlo como PDF o imprimirlo, y "Enviar por email" lo manda al email del cliente.
 - **Comentarios**: el cliente puede calificar y comentar los productos que compró y pagó. Quien no los compró no puede comentar.
 - **Favoritos**: lista de productos guardados para más adelante.
 
@@ -64,7 +65,7 @@ Los administradores (el sistema tiene dos, con permisos completos) entran desde 
 |---|---|
 | **Catálogo** | Dar de alta, editar y dar de baja productos; cargar la imagen; asignar categoría, edad y película; actualizar el stock; marcar productos destacados. |
 | **Combos** | Armar combos con varios productos y un precio especial. |
-| **Compras** | Ver todas las compras, buscarlas por número o cliente y avanzarlas a procesando, enviado y entregado. Una compra que nunca se pagó se puede cancelar y el stock se repone. |
+| **Compras** | Ver todas las compras, buscarlas por número o cliente y avanzarlas a procesando, enviado y entregado. Una compra que nunca se pagó se puede cancelar y el stock se repone. Desde el detalle se ve, descarga o envía por email el comprobante. |
 | **Promociones** | Crear descuentos en porcentaje para un producto durante un período (desde y hasta), pausarlos o eliminarlos. Arriba se configura el monto a partir del cual el envío es gratis. |
 | **Cupones** | Crear cupones de descuento en porcentaje, con fecha de vencimiento. Cada cupón se usa una sola vez. |
 | **Reporte de ventas** | Ingresos, cantidad de compras, ticket promedio, productos más vendidos y exportación a CSV. |
@@ -94,4 +95,4 @@ Los administradores (el sistema tiene dos, con permisos completos) entran desde 
 | Administradores crean promociones, combos y descuentos | Pestañas Promociones, Combos y Cupones |
 | Carrusel de imágenes en la página principal | Inicio |
 
-Fuera de alcance, según lo acordado: las cancelaciones de compras ya pagadas y la facturación se gestionan por fuera de la aplicación. El email que recibe el cliente es un comprobante de compra, no una factura.
+Fuera de alcance, según lo acordado: las cancelaciones de compras ya pagadas y la facturación se gestionan por fuera de la aplicación. El comprobante de compra que genera el sistema no es una factura.
