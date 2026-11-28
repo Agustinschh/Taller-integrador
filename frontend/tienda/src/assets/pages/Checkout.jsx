@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useCarrito } from '../../context/CarritoContext';
 import { ordenService, carritoService, mercadoPagoService } from '../../services/carritoService';
@@ -17,6 +17,8 @@ const Checkout = () => {
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [redirigiendoMP, setRedirigiendoMP] = useState(false);
+  // Ventana emergente de Mercado Pago (se cierra sola cuando se aprueba el pago)
+  const ventanaMP = useRef(null);
   
   const [formData, setFormData] = useState({
     codigo_postal: localStorage.getItem('codigo_postal') || '',
@@ -202,9 +204,17 @@ const Checkout = () => {
   };
 
 
-  // El pago se abre en otra pestaña y esta queda esperando la confirmación.
-  // Así, aunque el cliente no vuelva desde Mercado Pago, cuando el pago se
-  // aprueba la tienda muestra la compra completada y redirige al inicio.
+  // El pago se abre en una ventana emergente y la tienda queda esperando la
+  // confirmación. Cuando Mercado Pago aprueba el pago, la tienda cierra esa
+  // ventana sola y redirige al inicio, sin que el cliente tenga que volver.
+  const abrirVentanaMP = (url) => {
+    const ancho = 520;
+    const alto = 760;
+    const izquierda = window.screenX + Math.max(0, (window.outerWidth - ancho) / 2);
+    const arriba = window.screenY + Math.max(0, (window.outerHeight - alto) / 2);
+    return window.open(url, 'mercadopago', `width=${ancho},height=${alto},left=${izquierda},top=${arriba}`);
+  };
+
   const irAMercadoPago = () => {
     const initPoint = ordenCreada?.init_point || ordenCreada?.sandbox_init_point;
     if (!initPoint) {
@@ -212,9 +222,9 @@ const Checkout = () => {
       return;
     }
     setRedirigiendoMP(true);
-    const ventana = window.open(initPoint, '_blank');
-    if (!ventana) {
-      // Si el navegador bloquea la pestaña nueva, se paga en esta misma
+    ventanaMP.current = abrirVentanaMP(initPoint);
+    if (!ventanaMP.current) {
+      // Si el navegador bloquea la ventana emergente, se paga en esta misma pestaña
       window.location.href = initPoint;
     }
   };
@@ -226,6 +236,9 @@ const Checkout = () => {
         const r = await mercadoPagoService.verificarPago(ordenCreada.id);
         if (r.estado_orden && r.estado_orden !== 'pendiente') {
           clearInterval(intervalo);
+          // Se cierra la ventana de Mercado Pago y se vuelve a la tienda
+          try { ventanaMP.current?.close(); } catch { /* la ventana ya estaba cerrada */ }
+          window.focus();
           window.location.href = `/pago/${r.estado_orden === 'cancelado' ? 'fallido' : 'exitoso'}?external_reference=${ordenCreada.id}`;
         }
       } catch (e) {
@@ -484,7 +497,7 @@ const Checkout = () => {
                             Tu orden está lista para el pago
                           </p>
                           <p className="text-xs text-blue-700">
-                            Se abre la pasarela segura de Mercado Pago en una pestaña nueva para pagar con tarjeta, débito o dinero en cuenta.
+                            Se abre la pasarela segura de Mercado Pago en una ventana para pagar con tarjeta, débito o dinero en cuenta.
                           </p>
                         </div>
 
@@ -501,10 +514,10 @@ const Checkout = () => {
                         {redirigiendoMP && (
                           <div className="text-center text-sm text-gray-600 space-y-2">
                             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
-                            <p>Completá el pago en la pestaña de Mercado Pago. Cuando se apruebe, esta página se actualiza sola.</p>
+                            <p>Completá el pago en la ventana de Mercado Pago. Cuando se apruebe, se cierra sola y volvés a la tienda.</p>
                             <button
                               type="button"
-                              onClick={() => window.open(ordenCreada.init_point || ordenCreada.sandbox_init_point, '_blank')}
+                              onClick={() => { ventanaMP.current = abrirVentanaMP(ordenCreada.init_point || ordenCreada.sandbox_init_point); }}
                               className="text-blue-700 underline"
                             >
                               Volver a abrir Mercado Pago

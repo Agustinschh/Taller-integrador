@@ -103,8 +103,8 @@ Las tablas con clave primaria compuesta (`linea_carrito` y `linea_compra`) no ti
 
 1. El cliente agrega productos al carrito (`POST /api/carrito/`).
 2. Confirma la compra (`POST /api/ordenes/ordenes/crear_orden_usuario/`). `pr_concretar_compra` crea la compra, sus líneas, el pago en `PENDIENTE` y el envío, y los triggers descuentan el stock. La compra queda en estado `pendiente`.
-3. El backend crea la preferencia de pago (`POST /api/pagos/pagos/crear-preferencia/`). El checkout abre Mercado Pago en una pestaña nueva y el cliente paga ahí.
-4. Mientras tanto, la pestaña de la tienda consulta cada 4 segundos `POST /api/pagos/pagos/verificar/`, y el backend busca en Mercado Pago un pago aprobado para esa compra. Cuando lo encuentra, la compra pasa a `pagado`, el pago a `APROBADO`, se envía el comprobante por email y la tienda muestra el pago aprobado y redirige al inicio.
+3. El backend crea la preferencia de pago (`POST /api/pagos/pagos/crear-preferencia/`). El checkout abre Mercado Pago en una ventana emergente y el cliente paga ahí.
+4. Mientras tanto, la pestaña de la tienda consulta cada 4 segundos `POST /api/pagos/pagos/verificar/`, y el backend busca en Mercado Pago un pago aprobado para esa compra. Cuando lo encuentra, la compra pasa a `pagado`, el pago a `APROBADO`, se envía el comprobante por email, la tienda cierra la ventana de Mercado Pago, muestra el pago aprobado y redirige al inicio.
 5. Si el cliente vuelve desde Mercado Pago (en producción, con HTTPS, Mercado Pago redirige solo), el frontend llama a `POST /api/pagos/pagos/confirmar-retorno/`, que consulta el pago a Mercado Pago:
    - aprobado: se confirma la compra como en el paso 4;
    - rechazado: la compra se cancela y el trigger 3 repone el stock.
