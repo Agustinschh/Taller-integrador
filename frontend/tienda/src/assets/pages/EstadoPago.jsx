@@ -308,7 +308,7 @@ const EstadoPago = () => {
                   {external_reference && (
                     <div className="flex justify-between">
                       <span>Orden:</span>
-                      <span>#{external_reference.replace('orden_', '')}</span>
+                      <span>#{external_reference.startsWith('bm-') ? external_reference.split('-')[1] : external_reference}</span>
                     </div>
                   )}
                   {datosPago.payment_method && (

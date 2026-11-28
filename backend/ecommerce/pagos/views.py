@@ -1,4 +1,5 @@
 import logging
+from decimal import Decimal, InvalidOperation
 
 import mercadopago
 from django.conf import settings
@@ -29,22 +30,40 @@ def consultar_pago_mp(payment_id):
     return None
 
 
+def referencia_externa(orden):
+    """
+    Referencia que identifica la compra en Mercado Pago. Combina el numero de
+    compra con el momento en que se creo, para que no se confunda con pagos
+    de compras con el mismo numero hechas en otra base de datos.
+    """
+    return f"bm-{orden.id}-{int(orden.fecha.timestamp())}"
+
+
+def pago_corresponde(orden, payment):
+    """El pago es de esta compra: misma referencia y mismo monto."""
+    if str(payment.get('external_reference') or '') != referencia_externa(orden):
+        return False
+    try:
+        return abs(Decimal(str(payment.get('transaction_amount'))) - orden.total) < Decimal('0.01')
+    except (InvalidOperation, TypeError):
+        return False
+
+
 def buscar_pago_aprobado(orden):
     """
-    Busca en Mercado Pago un pago aprobado para la compra (external_reference
-    = id de la compra). Sirve cuando el cliente no vuelve a la tienda despues
-    de pagar. Devuelve el pago aprobado o None.
+    Busca en Mercado Pago un pago aprobado de la compra. Sirve cuando el
+    cliente no vuelve a la tienda despues de pagar. Devuelve el pago o None.
     """
     try:
         sdk = mercadopago.SDK(settings.MERCADOPAGO_ACCESS_TOKEN)
         respuesta = sdk.payment().search({
-            'external_reference': str(orden.id), 'sort': 'date_created', 'criteria': 'desc',
+            'external_reference': referencia_externa(orden), 'sort': 'date_created', 'criteria': 'desc',
         })
         pagos = respuesta.get('response', {}).get('results', []) if respuesta.get('status') == 200 else []
     except Exception as e:
         logger.error(f"Error buscando pagos de la compra #{orden.id} en Mercado Pago: {e}")
         return None
-    return next((p for p in pagos if p.get('status') == 'approved'), None)
+    return next((p for p in pagos if p.get('status') == 'approved' and pago_corresponde(orden, p)), None)
 
 
 def verificar_ordenes_pendientes(ordenes):
@@ -61,9 +80,12 @@ def verificar_ordenes_pendientes(ordenes):
 
 
 def orden_de_pago(payment):
-    """Busca la compra a la que corresponde un pago (external_reference = id_compra)."""
-    referencia = str(payment.get('external_reference') or '').replace('orden_', '')
-    return Orden.objects.filter(id=int(referencia)).first() if referencia.isdigit() else None
+    """Compra a la que corresponde un pago, segun su referencia y su monto."""
+    partes = str(payment.get('external_reference') or '').split('-')
+    if len(partes) != 3 or partes[0] != 'bm' or not partes[1].isdigit():
+        return None
+    orden = Orden.objects.filter(id=int(partes[1])).first()
+    return orden if orden and pago_corresponde(orden, payment) else None
 
 
 def aplicar_estado_pago(orden, payment):
@@ -133,7 +155,7 @@ class PagoViewSet(viewsets.GenericViewSet):
             "items": items,
             "payer": {"email": request.user.email, "name": request.user.get_full_name()},
             "back_urls": back_urls,
-            "external_reference": str(orden.id),
+            "external_reference": referencia_externa(orden),
             "statement_descriptor": "BLOQUE MUNDO",
         }
 

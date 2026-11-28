@@ -260,6 +260,15 @@ class PagoTests(BaseBloqueMundo):
         self.orden_id = self.comprar().data['orden_id']
         self.client.force_authenticate(user=None)
 
+    def pago_mp(self, estado='approved', **extra):
+        """Pago como lo devuelve Mercado Pago para la compra de la prueba."""
+        from pagos.views import referencia_externa
+        orden = Orden.objects.get(id=self.orden_id)
+        datos = {'id': 999, 'status': estado, 'external_reference': referencia_externa(orden),
+                 'transaction_amount': float(orden.total), 'payment_type_id': 'credit_card'}
+        datos.update(extra)
+        return datos
+
     def test_no_se_puede_marcar_pagado_sin_mercado_pago(self):
         # El navegador dice "approved", pero Mercado Pago no confirma el pago
         with patch('pagos.views.consultar_pago_mp', return_value=None):
@@ -270,7 +279,7 @@ class PagoTests(BaseBloqueMundo):
         self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pendiente')
 
     def test_pago_aprobado_por_mercado_pago(self):
-        pago_mp = {'id': 999, 'status': 'approved', 'external_reference': str(self.orden_id), 'payment_type_id': 'credit_card'}
+        pago_mp = self.pago_mp()
         with patch('pagos.views.consultar_pago_mp', return_value=pago_mp):
             r = self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '999'}, format='json')
         self.assertEqual(r.data['estado_orden'], 'pagado')
@@ -280,10 +289,22 @@ class PagoTests(BaseBloqueMundo):
 
     def test_la_tienda_detecta_el_pago_sin_volver_de_mercado_pago(self):
         # El cliente paga en otra pestaña y nunca vuelve a la tienda
-        self.buscar_pago.return_value = {'id': 777, 'status': 'approved', 'payment_type_id': 'account_money'}
+        self.buscar_pago.return_value = self.pago_mp(id=777)
         self.login()
         r = self.client.post('/api/pagos/pagos/verificar/', {'orden_id': self.orden_id}, format='json')
         self.assertEqual(r.data['estado_orden'], 'pagado')
+
+    def test_un_pago_de_otra_compra_con_el_mismo_numero_no_la_confirma(self):
+        # Pago aprobado viejo de la cuenta de prueba: mismo numero de compra,
+        # pero de otra base de datos (otra referencia) y otro monto
+        from pagos.views import pago_corresponde
+        orden = Orden.objects.get(id=self.orden_id)
+        viejo = self.pago_mp(external_reference=str(self.orden_id), transaction_amount=4100)
+        self.assertFalse(pago_corresponde(orden, viejo))
+        self.assertFalse(pago_corresponde(orden, self.pago_mp(transaction_amount=4100)))
+        with patch('pagos.views.consultar_pago_mp', return_value=viejo):
+            self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '1'}, format='json')
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pendiente')
 
     def test_otro_cliente_no_puede_verificar_la_compra(self):
         otro = Usuario.objects.create_user(email='otro@test.com', password='ClaveSegura123',
@@ -293,7 +314,7 @@ class PagoTests(BaseBloqueMundo):
         self.assertEqual(r.status_code, 404)
 
     def test_pago_rechazado_cancela_y_repone_stock(self):
-        pago_mp = {'id': 5, 'status': 'rejected', 'external_reference': str(self.orden_id)}
+        pago_mp = self.pago_mp('rejected', id=5)
         with patch('pagos.views.consultar_pago_mp', return_value=pago_mp):
             self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '5'}, format='json')
         self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'cancelado')
@@ -301,7 +322,7 @@ class PagoTests(BaseBloqueMundo):
         self.assertEqual(self.yoda.stock, 1)
 
     def test_el_pago_se_confirma_una_sola_vez(self):
-        pago_mp = {'id': 999, 'status': 'approved', 'external_reference': str(self.orden_id)}
+        pago_mp = self.pago_mp()
         with patch('pagos.views.consultar_pago_mp', return_value=pago_mp):
             r1 = self.client.post('/api/pagos/pagos/confirmar-retorno/', {'payment_id': '999'}, format='json')
             self.client.post('/api/pagos/pagos/webhook/', {'type': 'payment', 'data': {'id': '999'}}, format='json')
