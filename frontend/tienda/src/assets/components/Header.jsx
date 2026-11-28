@@ -5,7 +5,8 @@ import { Search, ShoppingBag, Menu, X, User, Heart } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import logo from '../img/logo.jpg';
+// Logo recortado (sin el margen blanco) para que se vea mas grande en el header
+import logo from '../img/logo_header.png';
 import { useCarrito } from '../../context/CarritoContext';
 import { useDeseos } from '../../context/DeseosContext';
 import API_BASE_URL from '../../config';
@@ -312,7 +313,7 @@ export function Header({ onSearchResults }) {
             <img 
               src={logo} 
               alt="Bloque Mundo" 
-              className="h-11 sm:h-14 md:h-16 lg:h-20 w-auto max-w-[155px] sm:max-w-none object-contain cursor-pointer block" 
+              className="h-12 sm:h-14 md:h-16 lg:h-[76px] w-auto object-contain cursor-pointer block py-1" 
               onClick={handleLogoClick}
             />
           </div>
