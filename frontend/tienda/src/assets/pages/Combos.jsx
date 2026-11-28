@@ -48,142 +48,16 @@ const Combos = () => {
   }, []);
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
 
-  // Generate curated dynamic combo bundles from the catalog
+  // Combos creados por el administrador (tablas combo y linea_combo)
   const generateCombos = () => {
-    if (!products.length) return [];
-
     const getProd = (id) => products.find(p => p.id === id);
-    const getProdsByCategory = (catName) => 
-      products.filter(p => p.categorias?.some(c => c.nombre?.toLowerCase().includes(catName.toLowerCase())));
-
-    const comboTemplates = [
-      {
-        id: 'combo-hogwarts-castle',
-        nombre: 'Mega Pack Castillo de Hogwarts & Criaturas Mágicas',
-        tema: 'harry-potter',
-        badge: 'Pack Castillo',
-        badgeColor: '#740001',
-        descuentoPorcentaje: 25,
-        descripcion: 'Vive la magia completa de Hogwarts con el gran castillo y sus sets complementarios exclusivos.',
-        itemIds: [11, 265, 46], // Castillo de Hogwarts, Hogwarts Crest and Dobby Collector's Set, Thestral Family
-        destacado: true
-      },
-      {
-        id: 'combo-star-wars-battle',
-        nombre: 'Super Combo Galáctico: Star Wars Collector Pack',
-        tema: 'star-wars',
-        badge: 'Más Vendido',
-        badgeColor: '#006CB7',
-        descuentoPorcentaje: 20,
-        descripcion: 'El escuadrón definitivo: incluye droides coleccionables, speeder bike y pack de batalla de Mandalore.',
-        itemIds: [197, 36, 212], // R2-D2/C-3PO, Speeder Bike, Siege of Mandalore Battle Pack
-        destacado: true
-      },
-      {
-        id: 'combo-technic-master',
-        nombre: 'Dúo de Ingeniería: Technic Power & Motors Pack',
-        tema: 'technic',
-        badge: 'Para Expertos',
-        badgeColor: '#D97706',
-        descuentoPorcentaje: 22,
-        descripcion: 'Combina sets de mecanismos motorizados y energía renovable para proyectos de alto nivel.',
-        itemIds: [329, 323, 60], // Motorized Mechanisms Set, Renewable Energy, E-Motor
-        destacado: false
-      },
-      {
-        id: 'combo-ninjago-warrior',
-        nombre: 'Pack Maestro Ninja: Spinjitzu & Mini Packs',
-        tema: 'ninjago',
-        badge: 'Edición Especial',
-        badgeColor: '#DC2626',
-        descuentoPorcentaje: 30,
-        descripcion: 'Domina el arte del Spinjitzu con este super pack de combate y minifiguras Ninjago.',
-        itemIds: [41, 44, 50], // Spinjitzu Master, Zane 5 Pack, Cole 5 Pack
-        destacado: false
-      },
-      {
-        id: 'combo-speed-racers',
-        nombre: 'Combo Pista Extrema: Aston Martin & Dodge Charger',
-        tema: 'vehiculos',
-        badge: 'Velocidad Pura',
-        badgeColor: '#2563EB',
-        descuentoPorcentaje: 18,
-        descripcion: 'Dos íconos del automovilismo deportivo listos para la pista en un combo a precio insuperable.',
-        itemIds: [32, 34], // Aston Martin F1, Dodge Charger Fast & Furious
-        destacado: false
-      },
-      {
-        id: 'combo-collectors-series',
-        nombre: 'Bóveda de Coleccionista: Complete Series & Stars',
-        tema: 'coleccion',
-        badge: 'Exclusivo VIP',
-        badgeColor: '#7C3AED',
-        descuentoPorcentaje: 28,
-        descripcion: 'Packs completos de minifiguras y sets de edición limitada para auténticos coleccionistas.',
-        itemIds: [97, 113, 24], // Series 29 Complete, CR7 Collectors Set, CR7
-        destacado: true
-      }
-    ];
-
-    // Build combo objects with real product details
-    const builtCombos = comboTemplates.map(template => {
-      let items = template.itemIds.map(id => getProd(id)).filter(Boolean);
-      
-      // Fallback if specific products not found
-      if (items.length < 2) {
-        const matchingProds = getProdsByCategory(template.tema);
-        items = matchingProds.slice(0, 3);
-      }
-
-      if (items.length === 0) return null;
-
-      const precioOriginalTotal = items.reduce((acc, item) => acc + Number(item.precio || 0), 0);
-      const precioCombo = Math.round(precioOriginalTotal * (1 - template.descuentoPorcentaje / 100));
-      const ahorroTotal = precioOriginalTotal - precioCombo;
-
-      const stockIndividuales = items.map(item => Number(item.stock || 0));
-      const comboStockCalculado = stockIndividuales.length ? Math.min(...stockIndividuales) : 0;
-      const stockFinal = template.stock !== undefined ? template.stock : comboStockCalculado;
-
-      return {
-        ...template,
-        items,
-        imagenPrincipal: items[0]?.imagen || '/secreto_lego.jpg',
-        precioOriginalTotal,
-        precioCombo,
-        ahorroTotal,
-        stock: stockFinal,
-        stockDisponible: stockFinal > 0
-      };
-    }).filter(Boolean);
-
-    // Also identify any natural standalone pack/set products in the database
-    const standalonePacks = products
-      .filter(p => p.nombre && /pack|bundle|collectors set|complete/i.test(p.nombre) && !comboTemplates.some(t => t.itemIds.includes(p.id)))
-      .slice(0, 8)
-      .map(prod => ({
-        id: `pack-${prod.id}`,
-        nombre: prod.nombre,
-        tema: prod.categorias?.[0]?.nombre?.toLowerCase() || 'general',
-        badge: 'Pack Individual',
-        badgeColor: '#059669',
-        descuentoPorcentaje: prod.porcentaje_descuento || 15,
-        descripcion: prod.descripcion || 'Set especial en formato pack con piezas exclusivas.',
-        items: [prod],
-        imagenPrincipal: prod.imagen,
-        precioOriginalTotal: prod.precio_original || Math.round(prod.precio * 1.15),
-        precioCombo: prod.precio,
-        ahorroTotal: (prod.precio_original || Math.round(prod.precio * 1.15)) - prod.precio,
-        stockDisponible: (prod.stock || 0) > 0,
-        destacado: false
-      }));
 
     // Also map real database combos created by admin
     const dbCombosFormatted = apiCombos.map(combo => {
@@ -225,9 +99,7 @@ const Combos = () => {
       };
     });
 
-    return dbCombosFormatted.length > 0 
-      ? [...dbCombosFormatted, ...standalonePacks] 
-      : [...builtCombos, ...standalonePacks];
+    return dbCombosFormatted;
   };
 
   const allCombos = generateCombos();

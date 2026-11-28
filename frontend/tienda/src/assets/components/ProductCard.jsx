@@ -113,9 +113,9 @@ const ProductCard = ({ product }) => {
     : null;
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat("es-CL", {
+    return new Intl.NumberFormat("es-AR", {
       style: "currency",
-      currency: "CLP",
+      currency: "ARS",
       minimumFractionDigits: 0,
     }).format(price);
   };

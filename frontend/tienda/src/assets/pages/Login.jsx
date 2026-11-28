@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import api from "../../api"; 
 
 export default function Login() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,7 +18,7 @@ export default function Login() {
     try {
       
       const response = await api.post('login/', {
-        username: username,
+        email: email.trim().toLowerCase(),
         password: password,
       });
 
@@ -32,7 +32,7 @@ export default function Login() {
       window.location.href = '/'; 
     } catch (err) {
       
-      setError('Credenciales incorrectas, por favor intente nuevamente.');
+      setError('Email o contraseña incorrectos, por favor intente nuevamente.');
           } finally {
       
       setLoading(false);
@@ -51,20 +51,20 @@ export default function Login() {
       <form onSubmit={handleLogin}>
         <div className="mb-4">
                   <label
-                      htmlFor="username"
+                      htmlFor="email"
                       className="block text-sm font-medium"
                       style={{ color: "var(--color-life-sec)" }}
                   >
-                      Usuario
+                      Email
                   </label>
 
           <input
-            type="text"
-            id="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            type="email"
+            id="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             className="w-full p-2 border border-[#1E1F26] rounded-md"
-            placeholder="Ingrese su nombre de usuario"
+            placeholder="Ingrese su email"
             required
           />
         </div>

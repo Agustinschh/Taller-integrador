@@ -99,15 +99,15 @@ const TodasOfertas = () => {
   };
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('es-CL', {
+    return new Date(dateString).toLocaleDateString('es-AR', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'

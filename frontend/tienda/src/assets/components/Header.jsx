@@ -79,10 +79,7 @@ export function Header({ onSearchResults }) {
       
       if (response.ok) {
         const userData = await response.json();
-        const displayName = userData.username || 
-                           userData.first_name || 
-                           (userData.first_name && userData.last_name ? `${userData.first_name} ${userData.last_name}` : null) ||
-                           `Usuario ${userId}`;
+        const displayName = userData.first_name || userData.email || `Usuario ${userId}`;
         setUserName(displayName);
         if (userData.is_staff || userData.is_superuser) {
           setIsStaff(true);
@@ -180,9 +177,7 @@ export function Header({ onSearchResults }) {
       try {
         const decodedToken = JSON.parse(atob(token.split('.')[1]));
         
-        if (decodedToken.username) {
-          setUserName(decodedToken.username);
-        } else if (decodedToken.user_id) {
+        if (decodedToken.user_id) {
           fetchUserData(decodedToken.user_id, token);
         } else {
                   }
@@ -247,9 +242,9 @@ export function Header({ onSearchResults }) {
   };
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };

@@ -43,9 +43,9 @@ export default function OrdenDetalle() {
 
   const formatPrice = (price) => {
     const num = Number(price) || 0;
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(num);
   };
@@ -150,7 +150,7 @@ export default function OrdenDetalle() {
                   <div>
                     <div className="flex items-center gap-2 text-sm text-[#D0E1F9] mb-1">
                       <Calendar className="w-4 h-4" />
-                      <span>{orden.fecha_formateada || (orden.fecha ? new Date(orden.fecha).toLocaleString('es-CL') : '')}</span>
+                      <span>{orden.fecha_formateada || (orden.fecha ? new Date(orden.fecha).toLocaleString('es-AR') : '')}</span>
                     </div>
                     <h1 className="text-2xl font-bold text-white">
                       Orden #{orden.id}

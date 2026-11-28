@@ -26,9 +26,9 @@ export default function HistorialCompras() {
   };
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price || 0);
   };
@@ -107,7 +107,7 @@ export default function HistorialCompras() {
                         {getBadge(orden.estado)}
                       </div>
                       <p className="text-sm text-[#4D648D] mt-1">
-                        {orden.fecha_formateada || (orden.fecha ? new Date(orden.fecha).toLocaleDateString('es-CL', {
+                        {orden.fecha_formateada || (orden.fecha ? new Date(orden.fecha).toLocaleDateString('es-AR', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric',

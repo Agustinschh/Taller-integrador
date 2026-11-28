@@ -4,8 +4,9 @@ import { ordenService, carritoService, mercadoPagoService } from '../../services
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { ArrowLeft, CreditCard, User, Mail, Phone, MapPin, ShoppingBag, Check, Truck, Store, Building2, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, CreditCard, User, Mail, MapPin, ShoppingBag, Check, Truck, Store, Building2, CheckCircle2, Loader2 } from 'lucide-react';
 import { envioService } from '../../services/envioService';
+import API_BASE_URL from '../../config';
 
 const Checkout = () => {
   const { items, resumen, isAuthenticated, isLoading } = useCarrito();
@@ -16,10 +17,6 @@ const Checkout = () => {
   const [redirigiendoMP, setRedirigiendoMP] = useState(false);
   
   const [formData, setFormData] = useState({
-    email: '',
-    nombre: '',
-    telefono: '',
-    direccion: '',
     codigo_postal: localStorage.getItem('codigo_postal') || '',
     metodo_entrega: localStorage.getItem('metodo_entrega') || 'delivery' 
   });
@@ -44,6 +41,13 @@ const Checkout = () => {
         ...prev,
         metodo_entrega: metodoEntregaGuardado
       }));
+    }
+  }, []);
+
+  // Solo los usuarios autenticados pueden comprar
+  useEffect(() => {
+    if (!localStorage.getItem('access_token')) {
+      window.location.href = '/login';
     }
   }, []);
 
@@ -90,15 +94,16 @@ const Checkout = () => {
   }, []); 
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
 
 
   const calcularCostoEnvio = () => {
+    if (ordenCreada?.costo_envio !== undefined) return ordenCreada.costo_envio;
     const totalProductos = resumen.total_precio || 0;
     const envioGratisDesbloqueado = totalProductos >= 50000;
     
@@ -119,6 +124,8 @@ const Checkout = () => {
 
 
   const calcularTotal = () => {
+    // Una vez creada la compra se muestra el total calculado por el backend
+    if (ordenCreada?.total !== undefined) return ordenCreada.total;
     let total = resumen.total_precio + calcularCostoEnvio();
     if (cuponAplicado) {
         total -= (resumen.total_precio * cuponAplicado.porcentaje_descuento) / 100;
@@ -133,7 +140,7 @@ const Checkout = () => {
     setCuponError('');
     
     try {
-        const response = await fetch('http://127.0.0.1:8000/api/cupones/validar/', {
+        const response = await fetch(`${API_BASE_URL}/cupones/validar/`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -158,36 +165,6 @@ const Checkout = () => {
     }
   };
 
-  const validateForm = () => {
-    const newErrors = {};
-    
-    if (!formData.email) {
-      newErrors.email = 'El email es requerido';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'El email no es válido';
-    }
-    
-    if (!formData.nombre.trim()) {
-      newErrors.nombre = 'El nombre es requerido';
-    }
-    
-    if (!formData.telefono.trim()) {
-      newErrors.telefono = 'El teléfono es requerido';
-    }
-    
-
-    if (formData.metodo_entrega === 'delivery' && !formData.direccion.trim()) {
-      newErrors.direccion = 'La dirección es requerida para delivery';
-    }
-    
-    if (!formData.metodo_entrega) {
-      newErrors.metodo_entrega = 'Debe seleccionar un método de entrega';
-    }
-    
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
@@ -205,12 +182,7 @@ const Checkout = () => {
   };
 
   const handleNextStep = () => {
-    if (step === 1 && !isAuthenticated) {
-      if (!validateForm()) {
-        return;
-      }
-    }
-    
+ 
   
     if (step === 1) {
       setStep(2);
@@ -244,78 +216,33 @@ const Checkout = () => {
     setErrors({});
     
     try {
-      let result;
-      
       const metodoEntregaGuardado = localStorage.getItem('metodo_entrega') || 'delivery';
-      const costoEnvioCalculado = calcularCostoEnvio();
-      const datosParaEnvio = {
-        ...formData,
+
+      // El costo de envio y el total los calcula el backend
+      const result = await ordenService.crearOrdenUsuario({
         metodo_entrega: metodoEntregaGuardado,
-        costo_envio: costoEnvioCalculado
-      };
-      
-      if (isAuthenticated) {
-        result = await ordenService.crearOrdenUsuario({ 
-          metodo_entrega: metodoEntregaGuardado,
-          costo_envio: costoEnvioCalculado,
-          cupon_codigo: cuponAplicado?.codigo
-        });
-        
-        const ordenId = result.orden_id || result.orden?.id;
-        if (ordenId) {
-          const preferenciaResponse = await mercadoPagoService.crearPreferencia(ordenId);
-          
-          if (preferenciaResponse.preference_id) {
-            const ordenCompleta = {
-              id: ordenId,
-              orden_id: ordenId,
-              total: result.total || result.orden?.total,
-              preference_id: preferenciaResponse.preference_id,
-              init_point: preferenciaResponse.init_point,
-              sandbox_init_point: preferenciaResponse.sandbox_init_point,
-              mercadopago_ready: true,
-              ...result
-            };
-            
-            setOrdenCreada(ordenCompleta);
-          } else {
-            throw new Error('No se recibió el preference_id de MercadoPago');
-          }
-        }
-      } else {
-        const guestKey = localStorage.getItem('guest_session_key');
-        result = await ordenService.prepararPagoInvitado({
-          ...datosParaEnvio,
-          session_key: guestKey,
-          cupon_codigo: cuponAplicado?.codigo
-        });
-        
-        const sessionKey = result.session_key || guestKey;
-        if (sessionKey) {
-          const preferenciaResponse = await mercadoPagoService.crearPreferenciaDesdeCarrito(sessionKey);
-          
-          if (preferenciaResponse.preference_id) {
-            const ordenCompleta = {
-              session_key: sessionKey,
-              total: result.total,
-              preference_id: preferenciaResponse.preference_id,
-              init_point: preferenciaResponse.init_point,
-              sandbox_init_point: preferenciaResponse.sandbox_init_point,
-              mercadopago_ready: true,
-              metodo_entrega: result.metodo_entrega,
-              costo_envio: result.costo_envio,
-              es_invitado: true 
-            };
-            
-            setOrdenCreada(ordenCompleta);
-          } else {
-            throw new Error('No se recibió el preference_id de MercadoPago');
-          }
-        } else {
-          throw new Error('No se pudo obtener el session_key');
-        }
+        direccion: userProfile?.direccion,
+        cupon_codigo: cuponAplicado?.codigo
+      });
+      if (result.error) {
+        throw new Error(result.error);
       }
-      
+
+      const ordenId = result.orden_id;
+      const preferenciaResponse = await mercadoPagoService.crearPreferencia(ordenId);
+      if (!preferenciaResponse.preference_id) {
+        throw new Error('No se recibió el preference_id de MercadoPago');
+      }
+
+      setOrdenCreada({
+        ...result,
+        id: ordenId,
+        preference_id: preferenciaResponse.preference_id,
+        init_point: preferenciaResponse.init_point,
+        sandbox_init_point: preferenciaResponse.sandbox_init_point,
+        mercadopago_ready: true,
+      });
+
     } catch (error) {
       
       
@@ -364,7 +291,7 @@ const Checkout = () => {
                 Finalizar Compra
               </h1>
               <p className="text-gray-600 mt-1">
-                {!isAuthenticated ? 'Checkout como invitado' : 'Checkout'}
+                Checkout
               </p>
             </div>
           </div>
@@ -383,7 +310,7 @@ const Checkout = () => {
                 {step > 1 ? <Check className="h-4 w-4" /> : '1'}
               </div>
               <span className="ml-2 hidden sm:inline">
-                {isAuthenticated ? 'Información' : 'Datos Personales'}
+                Información
               </span>
             </div>
             
@@ -421,117 +348,10 @@ const Checkout = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2" style={{ color: '#283655' }}>
                     <User className="h-5 w-5" />
-                    {isAuthenticated ? 'Confirmar Información' : 'Información de Contacto'}
+                    Confirmar Información
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {!isAuthenticated && (
-                    <>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Email *
-                        </label>
-                        <Input
-                          type="email"
-                          name="email"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          placeholder="tu@email.com"
-                          className={errors.email ? 'border-red-500' : ''}
-                        />
-                        {errors.email && (
-                          <p className="text-red-500 text-sm mt-1">{errors.email}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Nombre Completo *
-                        </label>
-                        <Input
-                          type="text"
-                          name="nombre"
-                          value={formData.nombre}
-                          onChange={handleInputChange}
-                          placeholder="Tu nombre completo"
-                          className={errors.nombre ? 'border-red-500' : ''}
-                        />
-                        {errors.nombre && (
-                          <p className="text-red-500 text-sm mt-1">{errors.nombre}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Teléfono *
-                        </label>
-                        <Input
-                          type="tel"
-                          name="telefono"
-                          value={formData.telefono}
-                          onChange={handleInputChange}
-                          placeholder="+56 9 1234 5678"
-                          className={errors.telefono ? 'border-red-500' : ''}
-                        />
-                        {errors.telefono && (
-                          <p className="text-red-500 text-sm mt-1">{errors.telefono}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Código Postal *
-                        </label>
-                        <Input
-                          type="text"
-                          name="codigo_postal"
-                          value={formData.codigo_postal}
-                          onChange={handleInputChange}
-                          placeholder="Ej: 1425"
-                          className={errors.codigo_postal ? 'border-red-500' : ''}
-                        />
-                        {errors.codigo_postal && (
-                          <p className="text-red-500 text-sm mt-1">{errors.codigo_postal}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Dirección de Envío {formData.metodo_entrega === 'delivery' ? '*' : '(Opcional)'}
-                        </label>
-                        <textarea
-                          name="direccion"
-                          value={formData.direccion}
-                          onChange={handleInputChange}
-                          placeholder={formData.metodo_entrega === 'delivery' 
-                            ? "Calle, número, piso/depto, localidad" 
-                            : "Dirección opcional para referencia"
-                          }
-                          rows={3}
-                          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 ${
-                            errors.direccion ? 'border-red-500' : 'border-gray-300'
-                          }`}
-                        />
-                        {errors.direccion && (
-                          <p className="text-red-500 text-sm mt-1">{errors.direccion}</p>
-                        )}
-                      </div>
-
-                      <div className="bg-[#D0E1F9] border border-[#4D648D] rounded-lg p-4 mt-6">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Mail className="h-4 w-4 text-[#4D648D]" />
-                          <span className="text-sm font-medium text-[#4D648D]">
-                            Información Importante
-                          </span>
-                        </div>
-                        <p className="text-sm text-[#4D648D]">
-                          Como invitado, recibirás la confirmación de tu pedido en el email proporcionado. 
-                          Si deseas crear una cuenta para hacer seguimiento de tus pedidos, puedes hacerlo después de completar la compra.
-                        </p>
-                      </div>
-                    </>
-                  )}
-
                   {isAuthenticated && (
                     <>
                       <div className="bg-green-50 border border-green-200 rounded-lg p-4">
@@ -557,14 +377,6 @@ const Checkout = () => {
                                   <strong>Email:</strong> {userProfile.email}
                                 </span>
                               </div>
-                              {userProfile.telefono && (
-                                <div className="flex items-center gap-2">
-                                  <Phone className="h-4 w-4 text-green-600" />
-                                  <span className="text-green-700">
-                                    <strong>Teléfono:</strong> {userProfile.telefono}
-                                  </span>
-                                </div>
-                              )}
                               {userProfile.direccion && (
                                 <div className="flex items-center gap-2">
                                   <MapPin className="h-4 w-4 text-green-600" />
@@ -637,18 +449,6 @@ const Checkout = () => {
                       </div>
                     ))}
                   </div>
-
-                  {!isAuthenticated && (
-                    <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-                      <h4 className="font-medium mb-2">Información de Envío:</h4>
-                      <div className="text-sm text-gray-600 space-y-1">
-                        <p><strong>Nombre:</strong> {formData.nombre}</p>
-                        <p><strong>Email:</strong> {formData.email}</p>
-                        <p><strong>Teléfono:</strong> {formData.telefono}</p>
-                        <p><strong>Dirección:</strong> {formData.direccion}</p>
-                      </div>
-                    </div>
-                  )}
 
                   <div className="pt-6">
 
@@ -748,7 +548,7 @@ const Checkout = () => {
                       </p>
                       <p className="text-sm text-gray-600 mt-2">Total:</p>
                       <p className="text-xl font-bold" style={{ color: '#8c000f' }}>
-                        {formatPrice(ordenCreada.total || total)}
+                        {formatPrice(calcularTotal())}
                       </p>
                     </div>
                   </div>

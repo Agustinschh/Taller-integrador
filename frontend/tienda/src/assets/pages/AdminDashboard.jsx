@@ -593,9 +593,9 @@ const AdminDashboard = () => {
 
   // Formateador de precios
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price || 0);
   };
@@ -610,7 +610,7 @@ const AdminDashboard = () => {
     const headers = ['ID Orden', 'Fecha', 'Cliente / Email', 'Método Entrega', 'Estado', 'Total ($)'];
     const rows = reportData.ordenes_recientes.map(ord => [
       ord.id,
-      new Date(ord.fecha).toLocaleString('es-CL'),
+      new Date(ord.fecha).toLocaleString('es-AR'),
       ord.email_contacto || ord.nombre_completo || 'Invitado',
       ord.metodo_entrega === 'delivery' ? 'Delivery' : 'Retiro en Tienda',
       ord.estado,
@@ -1653,7 +1653,7 @@ const AdminDashboard = () => {
                             <tr key={ord.id} className="hover:bg-slate-50/50">
                               <td className="py-3 px-4 font-bold text-blue-600">#{ord.id}</td>
                               <td className="py-3 px-4 text-xs text-slate-500">
-                                {new Date(ord.fecha).toLocaleDateString('es-CL', {
+                                {new Date(ord.fecha).toLocaleDateString('es-AR', {
                                   day: '2-digit',
                                   month: 'short',
                                   year: 'numeric',
