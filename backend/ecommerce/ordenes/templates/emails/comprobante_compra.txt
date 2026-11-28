@@ -1,0 +1,19 @@
+Bloque Mundo - Comprobante de compra
+
+Hola {{ usuario.get_full_name }}, recibimos el pago de tu compra.
+
+Compra: #{{ orden.id }}
+Fecha: {{ orden.fecha|date:"d/m/Y H:i" }}
+Medio de pago: Mercado Pago
+Entrega: {{ metodo_entrega }}{% if orden.metodo_entrega == 'delivery' %} - {{ direccion_envio }}{% endif %}
+
+Productos:
+{% for item in productos %}- {{ item.cantidad }} x {{ item.nombre_producto }}: ${{ item.subtotal|floatformat:2 }}
+{% endfor %}
+Subtotal: ${{ orden.subtotal|floatformat:2 }}
+{% if orden.descuento > 0 %}Descuento: -${{ orden.descuento|floatformat:2 }}
+{% endif %}Envío: {% if costo_envio > 0 %}${{ costo_envio|floatformat:2 }}{% else %}Gratis{% endif %}
+Total pagado: ${{ orden.total|floatformat:2 }}
+
+Este comprobante no es una factura.
+Gracias por comprar en Bloque Mundo.

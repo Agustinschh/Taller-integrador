@@ -1,0 +1,88 @@
+"""
+Cambios de estado de una compra que se usan desde varias vistas
+(ordenes, pagos y el panel de administracion).
+"""
+import logging
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.template.loader import render_to_string
+
+logger = logging.getLogger(__name__)
+
+
+@transaction.atomic
+def cancelar_orden(orden):
+    """
+    Cancela una compra pendiente. Al pasar el pago a CANCELADO, el
+    trigger 3 (trg_reponer_stock_por_cancelacion) devuelve el stock.
+    El cupon usado vuelve a quedar disponible.
+    """
+    from pagos.models import Pago
+
+    pago = Pago.objects.filter(orden=orden).first()
+    if pago and pago.estado != 'CANCELADO':
+        pago.estado = 'CANCELADO'
+        pago.save(update_fields=['estado'])
+
+    orden.estado = 'cancelado'
+    orden.save(update_fields=['estado'])
+
+    if orden.cupon and orden.cupon.usado:
+        orden.cupon.usado = False
+        orden.cupon.save(update_fields=['usado'])
+
+
+def confirmar_pago(orden, payment_id=None, payment_type=None):
+    """
+    Marca la compra como pagada. Solo se llama cuando Mercado Pago confirma
+    que el pago esta aprobado. Devuelve True si la compra cambio de estado.
+    """
+    from pagos.models import Pago
+
+    with transaction.atomic():
+        orden = type(orden).objects.select_for_update().get(pk=orden.pk)
+        if orden.estado != 'pendiente':
+            return False
+
+        orden.estado = 'pagado'
+        orden.save(update_fields=['estado'])
+
+        pago, _ = Pago.objects.get_or_create(orden=orden, defaults={'monto': orden.total})
+        pago.estado = 'APROBADO'
+        if payment_id:
+            pago.payment_id = str(payment_id)
+        if payment_type:
+            pago.payment_type = payment_type
+        pago.save()
+
+    enviar_comprobante(orden)
+    return True
+
+
+def enviar_comprobante(orden):
+    """Envia al cliente el comprobante de la compra por email."""
+    from .serializers import obtener_lineas_compra
+
+    contexto = {
+        'orden': orden,
+        'usuario': orden.usuario,
+        'productos': obtener_lineas_compra(orden.id),
+        'costo_envio': orden.costo_envio,
+        'metodo_entrega': orden.get_metodo_entrega_display(),
+        'direccion_envio': orden.direccion_envio,
+    }
+    try:
+        html = render_to_string('emails/comprobante_compra.html', contexto)
+        texto = render_to_string('emails/comprobante_compra.txt', contexto)
+        send_mail(
+            subject=f'Bloque Mundo - Comprobante de tu compra #{orden.id}',
+            message=texto,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[orden.usuario.email],
+            html_message=html,
+        )
+    except Exception as e:
+        # Un error de email no debe frenar la confirmacion del pago
+        logger.error(f"No se pudo enviar el comprobante de la compra #{orden.id}: {e}")
