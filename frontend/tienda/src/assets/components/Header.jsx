@@ -32,6 +32,7 @@ export function Header({ onSearchResults }) {
   
   const subMenuRef = useRef(null);
   const searchRef = useRef(null);
+  const searchRefMovil = useRef(null);
   const searchTimeout = useRef(null);
   const headerRef = useRef(null);
   const headerCursorRef = useRef(null);
@@ -152,10 +153,11 @@ export function Header({ onSearchResults }) {
   
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      searchProducts(searchQuery);
+    const texto = searchQuery.trim();
+    if (texto) {
       setShowSearchResults(false);
-     
+      setIsMenuOpen(false);
+      navigate(`/productos?search=${encodeURIComponent(texto)}`);
     }
   };
 
@@ -204,7 +206,8 @@ export function Header({ onSearchResults }) {
       if (subMenuRef.current && !subMenuRef.current.contains(event.target)) {
         setIsSubMenuOpen(false);
       }
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
+      const dentro = [searchRef, searchRefMovil].some((r) => r.current && r.current.contains(event.target));
+      if (!dentro) {
         setShowSearchResults(false);
       }
     };
@@ -282,6 +285,80 @@ export function Header({ onSearchResults }) {
     }
   };
 
+  const formularioBusqueda = (
+    <form onSubmit={handleSearchSubmit} className="relative w-full">
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: '#64748b' }} />
+      <Input
+        type="search"
+        placeholder="Busca productos, categorías..."
+        value={searchQuery}
+        onChange={handleSearchChange}
+        className="display pl-10 pr-4 h-12 border-2 rounded-full"
+        style={{
+          borderColor: '#1E1F26',
+          backgroundColor: '#ffffff',
+          color: '#000000ff'
+        }}
+      />
+      
+      
+      {showSearchResults && (
+        <div className="display absolute top-full left-0 right-0 mt-2 bg-white border rounded-md shadow-lg z-50 max-h-96 overflow-y-auto">
+          {isSearching ? (
+            <div className="display p-4 text-center" style={{ color: '#c6e8e9ff' }}>
+              Buscando productos...
+            </div>
+          ) : searchResults.length > 0 ? (
+            <>
+              {searchResults.map((product) => (
+                <div
+                  key={product.id}
+                  className="flex items-center p-3 hover:bg-gray-50 cursor-pointer border-b last:border-b-0"
+                  onClick={() => handleSearchResultClick(product)}
+                >
+                  <div className="w-12 h-12 bg-white p-1 rounded border flex items-center justify-center flex-shrink-0 mr-3">
+                    <img
+                      src={product.imagen}
+                      alt={product.nombre}
+                      className="w-full h-full object-contain rounded"
+                      onError={(e) => {
+                        e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0yNCAzNkMzMC42Mjc0IDM2IDM2IDMwLjYyNzQgMzYgMjRDMzYgMTcuMzcyNiAzMC42Mjc0IDEyIDI0IDEyQzE3LjM3MjYgMTIgMTIgMTcuMzcyNiAxMiAyNEMxMiAzMC42Mjc0IDE3LjM3MjYgMzYgMjQgMzZaIiBmaWxsPSIjZTFlNWU5Ii8+Cjwvc3ZnPgo=';
+                      }}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium text-sm" style={{ color: '#000000ff' }}>
+                      {product.nombre}
+                    </h4>
+                    <p className="text-xs" style={{ color: '#4D648D' }}>
+                      {product.categoria}
+                    </p>
+                    <p className="text-sm font-semibold" style={{ color: '#080001ff' }}>
+                      {formatPrice(product.precio)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <div className="p-3 border-t bg-gray-50">
+                <button
+                  type="submit"
+                  className="display w-full text-center text-sm font-medium"
+                  style={{ color: '#4D648D' }}
+                >
+                  Ver todos los resultados para "{searchQuery}"
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="display p-4 text-center" style={{ color: '#4D648D' }}>
+              No se encontraron productos para "{searchQuery}"
+            </div>
+          )}
+        </div>
+      )}
+    </form>
+  );
+
   return (
     <header 
       ref={headerRef} 
@@ -320,77 +397,7 @@ export function Header({ onSearchResults }) {
 
       
           <div className="hidden md:flex flex-1 max-w-2xl mx-8" ref={searchRef}>
-            <form onSubmit={handleSearchSubmit} className="relative w-full">
-              <Search className="display absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: '#e4f5ffff' }} />
-              <Input
-                type="search"
-                placeholder="Busca productos, categorías..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className="display pl-10 pr-4 h-12 border-2 rounded-full"
-                style={{
-                  borderColor: '#1E1F26',
-                  backgroundColor: '#ffffff',
-                  color: '#000000ff'
-                }}
-              />
-              
-      
-              {showSearchResults && (
-                <div className="display absolute top-full left-0 right-0 mt-2 bg-white border rounded-md shadow-lg z-50 max-h-96 overflow-y-auto">
-                  {isSearching ? (
-                    <div className="display p-4 text-center" style={{ color: '#c6e8e9ff' }}>
-                      Buscando productos...
-                    </div>
-                  ) : searchResults.length > 0 ? (
-                    <>
-                      {searchResults.map((product) => (
-                        <div
-                          key={product.id}
-                          className="flex items-center p-3 hover:bg-gray-50 cursor-pointer border-b last:border-b-0"
-                          onClick={() => handleSearchResultClick(product)}
-                        >
-                          <div className="w-12 h-12 bg-white p-1 rounded border flex items-center justify-center flex-shrink-0 mr-3">
-                            <img
-                              src={product.imagen}
-                              alt={product.nombre}
-                              className="w-full h-full object-contain rounded"
-                              onError={(e) => {
-                                e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0yNCAzNkMzMC42Mjc0IDM2IDM2IDMwLjYyNzQgMzYgMjRDMzYgMTcuMzcyNiAzMC42Mjc0IDEyIDI0IDEyQzE3LjM3MjYgMTIgMTIgMTcuMzcyNiAxMiAyNEMxMiAzMC42Mjc0IDE3LjM3MjYgMzYgMjQgMzZaIiBmaWxsPSIjZTFlNWU5Ii8+Cjwvc3ZnPgo=';
-                              }}
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="font-medium text-sm" style={{ color: '#000000ff' }}>
-                              {product.nombre}
-                            </h4>
-                            <p className="text-xs" style={{ color: '#4D648D' }}>
-                              {product.categoria}
-                            </p>
-                            <p className="text-sm font-semibold" style={{ color: '#080001ff' }}>
-                              {formatPrice(product.precio)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                      <div className="p-3 border-t bg-gray-50">
-                        <button
-                          type="submit"
-                          className="display w-full text-center text-sm font-medium"
-                          style={{ color: '#4D648D' }}
-                        >
-                          Ver todos los resultados para "{searchQuery}"
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="display p-4 text-center" style={{ color: '#4D648D' }}>
-                      No se encontraron productos para "{searchQuery}"
-                    </div>
-                  )}
-                </div>
-              )}
-            </form>
+            {formularioBusqueda}
           </div>
 
           {/* Acciones */}
@@ -523,26 +530,9 @@ export function Header({ onSearchResults }) {
           </div>
         </div>
 
-        {/* Búsqueda en móvil - OCULTA */}
-        <div className="hidden">
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4"
-              style={{ color: '#020001ff' }}
-            />
-            <Input
-              type="search"
-              placeholder="Busca productos..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className="pl-10 pr-4 h-10 border-2 rounded-full"
-              style={{
-                borderColor: '#000000ff',
-                backgroundColor: '#d1d1d1ff',
-                color: '#000000ff'
-              }}
-            />
-          </form>
+        {/* Búsqueda en móvil */}
+        <div className="md:hidden pb-3" ref={searchRefMovil}>
+          {formularioBusqueda}
         </div>
 
         {/* Navegación de escritorio */}
