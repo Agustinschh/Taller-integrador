@@ -1,15 +1,13 @@
 // src/routes.jsx
-import { Route, Routes } from "react-router-dom";  // Quitar BrowserRouter as Router
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import Inicio from "./assets/pages/Inicio";
-import Productos from "./assets/pages/Productos";
 import Carrito from "./assets/pages/Carrito";
 import Checkout from "./assets/pages/Checkout";
-import Categorias from "./assets/pages/Categorias";
 import Login from "./assets/pages/Login";
 import ProductoDetalle from "./assets/pages/ProductoDetalle";
 import Deseados from "./assets/pages/Deseados";
 import Registro from "./assets/pages/Registro";
-import TodosProductos from "./assets/pages/TodosProductos";
+import Catalogo from "./assets/pages/Catalogo";
 import TodasOfertas from "./assets/pages/TodasOfertas";
 import Combos from "./assets/pages/Combos";
 import HistorialCompras from "./assets/pages/HistorialCompras";
@@ -17,20 +15,31 @@ import OrdenDetalle from "./assets/pages/OrdenDetalle";
 import EstadoPago from "./assets/pages/EstadoPago"; 
 import AdminDashboard from "./assets/pages/AdminDashboard";
 
+// Rutas viejas del catalogo: redirigen a /productos manteniendo los filtros
+const RedirigirCatalogo = () => {
+  const { search } = useLocation();
+  return <Navigate to={`/productos${search}`} replace />;
+};
+
+const RedirigirCategoria = () => {
+  const { categoriaNombre } = useParams();
+  const nombre = (categoriaNombre || '').replace(/-/g, ' ');
+  return <Navigate to={`/productos?categoria=${encodeURIComponent(nombre)}`} replace />;
+};
+
 const Rutas = () => (
-  // Quitar <Router> y </Router> - solo dejar Routes
   <Routes>
     <Route path="/" element={<Inicio />} />
-    <Route path="/productos" element={<Productos />} />
-    <Route path="/TodosProductos" element={<TodosProductos />} />
-    <Route path="/destacados" element={<TodosProductos />} />
+    <Route path="/productos" element={<Catalogo />} />
+    <Route path="/TodosProductos" element={<RedirigirCatalogo />} />
+    <Route path="/destacados" element={<Navigate to="/productos?destacados=true" replace />} />
     <Route path="/TodasOfertas" element={<TodasOfertas />} />
     <Route path="/combos" element={<Combos />} />
     <Route path="/Combos" element={<Combos />} />
     <Route path="/producto/:id" element={<ProductoDetalle />} />
     <Route path="/carrito" element={<Carrito />} />
     <Route path="/checkout" element={<Checkout />} />
-    <Route path="/categoria/:categoriaNombre" element={<Categorias />} />    
+    <Route path="/categoria/:categoriaNombre" element={<RedirigirCategoria />} />    
     <Route path="/login" element={<Login />} />
     <Route path="/deseados" element={<Deseados />} />
     <Route path="/registro" element={<Registro />} />

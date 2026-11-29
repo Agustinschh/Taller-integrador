@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useEnvioGratis, formatearMonto } from "../../hooks/useEnvioGratis";
 import {
   ShoppingBag,
   Plus,
@@ -13,6 +14,8 @@ import {
   MapPin,
   CheckCircle2,
   Loader2,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -31,7 +34,10 @@ export default function Carrito() {
     eliminarItem,
     limpiarCarrito,
     cargarCarrito,
+    avisos,
+    descartarAvisos,
   } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
 
   const [isUpdating, setIsUpdating] = useState({});
   const [isRemoving, setIsRemoving] = useState(null);
@@ -46,7 +52,7 @@ export default function Carrito() {
   const [opcionEnvioSeleccionada, setOpcionEnvioSeleccionada] = useState("correo_domicilio");
   const [costoEnvioActual, setCostoEnvioActual] = useState(() => {
     const saved = localStorage.getItem("costo_envio");
-    return saved !== null ? parseInt(saved) : 4850;
+    return saved !== null ? parseInt(saved) : 3500;
   });
   const [metodoEntrega, setMetodoEntrega] = useState(() => localStorage.getItem("metodo_entrega") || "delivery");
 
@@ -60,9 +66,9 @@ export default function Carrito() {
   }, []);
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat("es-CL", {
+    return new Intl.NumberFormat("es-AR", {
       style: "currency",
-      currency: "CLP",
+      currency: "ARS",
       minimumFractionDigits: 0,
     }).format(price || 0);
   };
@@ -119,7 +125,7 @@ export default function Carrito() {
 
   const estaEnvioGratis = () => {
     const totalProductos = resumen.total_precio || 0;
-    return totalProductos >= 50000 && metodoEntrega !== "retiro";
+    return totalProductos >= montoEnvioGratis && metodoEntrega !== "retiro";
   };
 
   const calcularTotal = () => {
@@ -253,6 +259,21 @@ export default function Carrito() {
       </div>
 
       <div className="display max-w-7xl mx-auto px-4 py-6 sm:py-8 p-4">
+        {/* Productos quitados o ajustados porque cambio el stock */}
+        {avisos.length > 0 && (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex-1 text-sm text-amber-900">
+              <p className="font-semibold mb-1">Tu carrito cambió porque se modificó el stock:</p>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+              </ul>
+            </div>
+            <button type="button" onClick={descartarAvisos} aria-label="Cerrar aviso" className="text-amber-700 hover:text-amber-900">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {items.length === 0 ? (
           <div className="flex flex-col items-center text-center py-12 sm:py-16 px-4">
             <ShoppingBag className="h-16 w-16 sm:h-24 sm:w-24 mb-6 text-gray-300" />
@@ -744,19 +765,11 @@ export default function Carrito() {
                           id: 'correo_domicilio',
                           nombre: 'Correo Argentino - A Domicilio',
                           tipo: 'delivery',
-                          costo: 4850,
+                          // Costo basico de calcular_costo_envio(); el real depende del codigo postal
+                          costo: 3500,
                           tiempo_entrega: '2 a 4 días hábiles',
                           descripcion: 'Entrega en tu domicilio',
                           icono: 'truck'
-                        },
-                        {
-                          id: 'correo_sucursal',
-                          nombre: 'Correo Argentino - Retiro en Sucursal',
-                          tipo: 'sucursal',
-                          costo: 3600,
-                          tiempo_entrega: '1 a 3 días hábiles',
-                          descripcion: 'Retiro en sucursal oficial',
-                          icono: 'building'
                         },
                         {
                           id: 'retiro_tienda',
@@ -829,7 +842,7 @@ export default function Carrito() {
                         HAS DESBLOQUEADO EL ENVÍO GRATIS
                       </p>
                       <p className="text-green-600 text-xs mt-1">
-                        Compras sobre $50.000 tienen envío gratuito
+                        Compras sobre {formatearMonto(montoEnvioGratis)} tienen envío gratuito
                       </p>
                     </div>
                   )}

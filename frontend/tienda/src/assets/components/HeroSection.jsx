@@ -24,7 +24,7 @@ const slides = [
     image: blkImge,
     tag: "Colección 2026",
     ctaPrimary: "Explorar Sets",
-    ctaPrimaryLink: "/TodosProductos",
+    ctaPrimaryLink: "/productos",
     ctaSecondary: "Ver Ofertas",
     ctaSecondaryLink: "/TodasOfertas"
   },
@@ -60,9 +60,9 @@ const slides = [
     image: blImg,
     tag: "Nivel Experto",
     ctaPrimary: "Ver Technic",
-    ctaPrimaryLink: "/categoria/technic",
+    ctaPrimaryLink: "/productos?categoria=Technic",
     ctaSecondary: "Todos los Sets",
-    ctaSecondaryLink: "/TodosProductos"
+    ctaSecondaryLink: "/productos"
   }
 ];
 
@@ -401,7 +401,7 @@ export function HeroSection() {
                   color: '#000000',
                   border: '2px solid #FFCF00'
                 }}
-                onClick={() => window.location.href = (slides[current].ctaPrimaryLink || '/TodosProductos')}
+                onClick={() => window.location.href = (slides[current].ctaPrimaryLink || '/productos')}
               >
                 <ShoppingBag className="h-5 w-5" />
                 {slides[current].ctaPrimary}

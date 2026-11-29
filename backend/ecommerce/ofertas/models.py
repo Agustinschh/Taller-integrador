@@ -4,6 +4,7 @@ from productos.models import Producto
 
 
 class Oferta(models.Model):
+    """Tabla promocion del DER: descuento en porcentaje durante un periodo."""
     id = models.AutoField(primary_key=True, db_column='id_promo')
     producto = models.ForeignKey(
         Producto,
@@ -13,26 +14,22 @@ class Oferta(models.Model):
         blank=True,
         db_column='id_producto',
     )
-    descripcion = models.CharField(
-        max_length=200,
-        default='Oferta especial',
-        db_column='descripcion_promo',
-    )
+    descripcion = models.CharField(max_length=200, default='Oferta especial', db_column='descripcion_promo')
     fecha_inicio = models.DateTimeField(default=timezone.now, db_column='fecha_inicio')
-    fecha_fin = models.DateTimeField(null=True, blank=True, db_column='fecha_fin')
+    fecha_fin = models.DateTimeField(db_column='fecha_fin')
     porcentaje_descuento = models.PositiveIntegerField(
         default=0,
         help_text="Porcentaje de descuento (ej: 25 para 25%)",
         db_column='porcentaje_descuento',
     )
     activo = models.BooleanField(default=True, db_column='activo')
-    created_at = models.DateTimeField(auto_now_add=True, db_column='created_at')
-    updated_at = models.DateTimeField(auto_now=True, db_column='updated_at')
 
     class Meta:
         db_table = 'promocion'
         managed = False
-        ordering = ['-created_at']
+        ordering = ['-fecha_inicio']
+        verbose_name = 'Promoción'
+        verbose_name_plural = 'Promociones'
 
     def __str__(self):
         prod_name = self.producto.nombre if self.producto else 'General'
@@ -45,39 +42,31 @@ class Oferta(models.Model):
         descuento = (self.producto.precio * self.porcentaje_descuento) / 100
         return self.producto.precio - descuento
 
-    def aplicar_descuento(self):
-        return self.precio_con_descuento
-
     def is_active(self):
         now = timezone.now()
-        if not self.activo:
-            return False
-        if self.fecha_fin and now > self.fecha_fin:
-            return False
-        return now >= self.fecha_inicio
+        return self.activo and self.fecha_inicio <= now <= self.fecha_fin
 
 
 class Combo(models.Model):
-    nombre = models.CharField(max_length=200)
-    descripcion = models.TextField(blank=True, null=True)
-    precio = models.DecimalField(max_digits=10, decimal_places=2, help_text="Precio especial del combo")
-    stock = models.PositiveIntegerField(default=0, help_text="Cantidad de combos armados disponibles")
-    imagen = models.ImageField(upload_to='combos/', null=True, blank=True)
-    imagen_url = models.URLField(max_length=500, null=True, blank=True)
-    tema = models.CharField(max_length=100, default='Especial', blank=True)
-    activo = models.BooleanField(default=True)
-    destacado = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    """Tabla combo: conjunto de productos con un precio especial."""
+    id = models.AutoField(primary_key=True, db_column='id_combo')
+    nombre = models.CharField(max_length=200, db_column='nombre')
+    descripcion = models.TextField(blank=True, null=True, db_column='descripcion')
+    precio = models.DecimalField(max_digits=10, decimal_places=2, help_text="Precio especial del combo", db_column='precio')
+    imagen = models.ImageField(upload_to='combos/', null=True, blank=True, db_column='imagen')
+    imagen_url = models.URLField(max_length=500, null=True, blank=True, db_column='imagen_url')
+    tema = models.CharField(max_length=100, default='Especial', blank=True, db_column='tema')
+    activo = models.BooleanField(default=True, db_column='activo')
+    destacado = models.BooleanField(default=False, db_column='destacado')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='fecha_alta')
 
     class Meta:
+        db_table = 'combo'
+        managed = False
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Combo: {self.nombre} (Stock: {self.stock})"
-
-    def delete(self, *args, **kwargs):
-        super().delete(*args, **kwargs)
+        return f"Combo: {self.nombre}"
 
     @property
     def precio_original_total(self):
@@ -91,43 +80,25 @@ class Combo(models.Model):
             return round(((orig - precio_actual) / orig) * 100)
         return 0
 
-    def descontar_stock_productos(self, cantidad_combos):
-        from django.db import transaction
-        from django.core.exceptions import ValidationError
-
-        if cantidad_combos <= 0:
-            return
-
-        with transaction.atomic():
-            for item in self.items.select_related('producto'):
-                unidades = cantidad_combos * item.cantidad
-                if item.producto.stock < unidades:
-                    raise ValidationError(
-                        f"Stock insuficiente en '{item.producto.nombre}'. "
-                        f"Se requieren {unidades} y hay {item.producto.stock} disponibles."
-                    )
-                item.producto.stock -= unidades
-                item.producto.save(update_fields=['stock'])
-
-    def devolver_stock_productos(self, cantidad_combos):
-        from django.db import transaction
-
-        if cantidad_combos <= 0:
-            return
-
-        with transaction.atomic():
-            for item in self.items.select_related('producto'):
-                unidades = cantidad_combos * item.cantidad
-                item.producto.stock += unidades
-                item.producto.save(update_fields=['stock'])
+    @property
+    def stock(self):
+        """Combos disponibles segun el stock de cada producto incluido."""
+        items = list(self.items.all())
+        if not items:
+            return 0
+        return min(item.producto.stock // item.cantidad for item in items)
 
 
 class ComboProducto(models.Model):
-    combo = models.ForeignKey(Combo, on_delete=models.CASCADE, related_name='items')
-    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='combo_items')
-    cantidad = models.PositiveIntegerField(default=1, help_text="Cantidad de este producto incluida en 1 combo")
+    """Tabla linea_combo: productos que forman cada combo."""
+    id = models.AutoField(primary_key=True, db_column='id_linea_combo')
+    combo = models.ForeignKey(Combo, on_delete=models.CASCADE, related_name='items', db_column='id_combo')
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='combo_items', db_column='id_producto')
+    cantidad = models.PositiveIntegerField(default=1, help_text="Cantidad de este producto incluida en 1 combo", db_column='cantidad')
 
     class Meta:
+        db_table = 'linea_combo'
+        managed = False
         unique_together = ['combo', 'producto']
 
     def __str__(self):

@@ -96,9 +96,9 @@ export default function ProductoDetalle() {
   }, [id, navigate]);
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
@@ -178,7 +178,7 @@ export default function ProductoDetalle() {
     if (window.history.state && window.history.state.idx > 0) {
       navigate(-1);
     } else {
-      navigate('/TodosProductos');
+      navigate('/productos');
     }
   };
 
@@ -199,7 +199,7 @@ export default function ProductoDetalle() {
   <div className="text-center" style={{ color: '#283655' }}>
           <div className="text-lg">Producto no encontrado</div>
           <Button 
-            onClick={() => navigate('/TodosProductos')}
+            onClick={() => navigate('/productos')}
             className="mt-4"
             style={{ backgroundColor: '#283655', color: '#D0E1F9' }}
           >

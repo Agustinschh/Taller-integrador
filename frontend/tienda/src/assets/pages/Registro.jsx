@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, Mail, Lock, Eye, EyeOff, Phone, MapPin, Calendar, CheckCircle } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, MapPin, CheckCircle } from 'lucide-react';
 import { Button } from '../components/ui/button.jsx';
 import { Card, CardContent } from '../components/ui/card.jsx';
 import API_BASE_URL from '../../config';
@@ -8,15 +8,10 @@ const Registro = () => {
   const [formData, setFormData] = useState({
     nombre: '',
     apellido: '',
-    username: '',
     email: '',
     password: '',
     confirmPassword: '',
-    telefono: '',
-    fecha_nacimiento: '',
     direccion: '',
-    ciudad: '',
-    comuna: '',
     codigo_postal: ''
   });
 
@@ -52,14 +47,6 @@ const validateForm = () => {
     newErrors.apellido = 'El apellido es requerido';
   }
 
-  if (!formData.username.trim()) {
-    newErrors.username = 'El nombre de usuario es requerido';
-  } else if (formData.username.length < 3) {
-    newErrors.username = 'El nombre de usuario debe tener al menos 3 caracteres';
-  } else if (!/^[a-zA-Z0-9_]+$/.test(formData.username)) {
-    newErrors.username = 'El nombre de usuario solo puede contener letras, números y guión bajo';
-  }
-  
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!formData.email.trim()) {
     newErrors.email = 'El email es requerido';
@@ -79,24 +66,14 @@ const validateForm = () => {
     newErrors.confirmPassword = 'Las contraseñas no coinciden';
   }
 
-  const phoneRegex = /^[+]?[0-9\s-()]{8,15}$/;
-  if (formData.telefono && !phoneRegex.test(formData.telefono)) {
-    newErrors.telefono = 'El formato del teléfono no es válido';
+  if (!formData.direccion.trim()) {
+    newErrors.direccion = 'La dirección de envío es requerida';
   }
 
-  if (formData.fecha_nacimiento) {
-    const birthDate = new Date(formData.fecha_nacimiento);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    
-    if (age < 18) {
-      newErrors.fecha_nacimiento = 'Debes ser mayor de 18 años';
-    }
+  if (!formData.codigo_postal.trim()) {
+    newErrors.codigo_postal = 'El código postal es requerido';
+  } else if (!/^[0-9]{4}$|^[A-Za-z][0-9]{4}[A-Za-z]{3}$/.test(formData.codigo_postal.trim())) {
+    newErrors.codigo_postal = 'Ingresá un código postal válido (ej: 3260)';
   }
 
   if (!acceptTerms) {
@@ -119,17 +96,12 @@ const handleSubmit = async (e) => {
 
   try {
     const userData = {
-      username: formData.username,
-      email: formData.email,
+      email: formData.email.trim().toLowerCase(),
       password: formData.password,
-      first_name: formData.nombre,
-      last_name: formData.apellido,
-      telefono: formData.telefono || null,
-      fecha_nacimiento: formData.fecha_nacimiento || null,
-      direccion: formData.direccion || null,
-      ciudad: formData.ciudad || null,
-      comuna: formData.comuna || null,
-      codigo_postal: formData.codigo_postal || null
+      first_name: formData.nombre.trim(),
+      last_name: formData.apellido.trim(),
+      direccion: formData.direccion.trim(),
+      codigo_postal: formData.codigo_postal.trim()
     };
 
   const response = await fetch(`${API_BASE_URL}/usuarios/registro/`, {
@@ -152,8 +124,8 @@ const handleSubmit = async (e) => {
     } else {
             if (data.email) {
         setErrors({ email: 'Este email ya está registrado' });
-      } else if (data.username) {
-        setErrors({ username: 'Este nombre de usuario ya está registrado' });
+      } else if (data.password) {
+        setErrors({ password: 'La contraseña es muy común o débil. Probá con otra.' });
       } else {
         setErrors({ submit: 'Error al crear la cuenta. Intenta nuevamente.' });
       }
@@ -266,24 +238,7 @@ const handleSubmit = async (e) => {
               </div>
 
               
-              <div>
-                <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                  Nombre de Usuario *
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="text"
-                    name="username"
-                    value={formData.username}
-                    onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Ej: juan_rojas123"
-                  />
-                </div>
-                <p className="text-xs text-gray-500 mt-1">Solo letras, números y guión bajo. Mínimo 3 caracteres.</p>
-                {errors.username && <p className="text-red-500 text-sm mt-1">{errors.username}</p>}
-              </div>
+              
 
               
               <div>
@@ -358,47 +313,12 @@ const handleSubmit = async (e) => {
               </div>
 
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                    Teléfono
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type="tel"
-                      name="telefono"
-                      value={formData.telefono}
-                      onChange={handleInputChange}
-                      className="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                      placeholder="+56 9 1234 5678"
-                    />
-                  </div>
-                  {errors.telefono && <p className="text-red-500 text-sm mt-1">{errors.telefono}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                    Fecha de Nacimiento
-                  </label>
-                  <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                    <input
-                      type="date"
-                      name="fecha_nacimiento"
-                      value={formData.fecha_nacimiento}
-                      onChange={handleInputChange}
-                      className="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    />
-                  </div>
-                  {errors.fecha_nacimiento && <p className="text-red-500 text-sm mt-1">{errors.fecha_nacimiento}</p>}
-                </div>
-              </div>
+              
 
               
               <div>
                 <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                  Dirección
+                  Dirección de envío *
                 </label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -408,54 +328,26 @@ const handleSubmit = async (e) => {
                     value={formData.direccion}
                     onChange={handleInputChange}
                     className="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Calle y número"
+                    placeholder="Calle, número y ciudad"
                   />
                 </div>
+                {errors.direccion && <p className="text-red-500 text-sm mt-1">{errors.direccion}</p>}
               </div>
 
               
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                    Ciudad
-                  </label>
-                  <input
-                    type="text"
-                    name="ciudad"
-                    value={formData.ciudad}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Tu ciudad"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                    Comuna
-                  </label>
-                  <input
-                    type="text"
-                    name="comuna"
-                    value={formData.comuna}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Tu comuna"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
-                    Código Postal
-                  </label>
-                  <input
-                    type="text"
-                    name="codigo_postal"
-                    value={formData.codigo_postal}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="12345"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: '#283655' }}>
+                  Código Postal *
+                </label>
+                <input
+                  type="text"
+                  name="codigo_postal"
+                  value={formData.codigo_postal}
+                  onChange={handleInputChange}
+                  className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  placeholder="Ej: 3260"
+                />
+                {errors.codigo_postal && <p className="text-red-500 text-sm mt-1">{errors.codigo_postal}</p>}
               </div>
 
               

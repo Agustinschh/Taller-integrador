@@ -3,7 +3,7 @@ from django.urls import path, include
 from drf_spectacular.views import SpectacularSwaggerView, SpectacularRedocView, SpectacularAPIView
 from rest_framework.routers import DefaultRouter
 from usuarios.views import UsuarioViewSet
-from productos.views import ProductoViewSet
+from productos.views import ProductoViewSet, EdadViewSet, PeliculaViewSet
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from carrito.views import CarritoViewSet
 from deseos.views import DeseoViewSet
@@ -17,7 +17,9 @@ router = DefaultRouter()
 router.register(r'productos', ProductoViewSet, basename='producto') 
 router.register(r'carrito', CarritoViewSet, basename='carrito') 
 router.register(r'deseos', DeseoViewSet, basename='deseos')
-router.register(r'categorias', CategoriaViewSet, basename='categoria')  
+router.register(r'categorias', CategoriaViewSet, basename='categoria')
+router.register(r'edades', EdadViewSet, basename='edad')
+router.register(r'peliculas', PeliculaViewSet, basename='pelicula')  
 
 
 usuarios_router = DefaultRouter()
@@ -48,10 +50,6 @@ urlpatterns = [
 
     path('api/pagos/', include('pagos.urls')),
 
-    path('api/analiticas/', include('analitica.urls')),
-
-    path('api/notificaciones/', include('notificaciones.urls')),
-
     path('api/reseñas/', include('reseñas.urls')),
     path('api/resenas/', include('reseñas.urls')),
     path('api/cupones/', include('cupones.urls')),
@@ -59,6 +57,8 @@ urlpatterns = [
 
     path('api/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # Ruta que usa el frontend para renovar la sesion
+    path('api/auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh_frontend'),
 
 
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

@@ -50,16 +50,6 @@ const refreshAccessToken = async () => {
   }
 };
 
-// Función para obtener o generar session_key persistente de invitado
-export const getGuestSessionKey = () => {
-  let key = localStorage.getItem('guest_session_key');
-  if (!key) {
-    key = 'guest_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-    localStorage.setItem('guest_session_key', key);
-  }
-  return key;
-};
-
 // Función para obtener headers con token si está autenticado
 const getHeaders = async (requireAuth = false) => {
   let token = localStorage.getItem('access_token');
@@ -76,7 +66,6 @@ const getHeaders = async (requireAuth = false) => {
   
   const headers = {
     'Content-Type': 'application/json',
-    'X-Session-Key': getGuestSessionKey(),
   };
   
   // Solo agregar Authorization si hay token válido o si es requerido
@@ -93,7 +82,6 @@ const getHeaders = async (requireAuth = false) => {
 const getFetchConfig = async (requireAuth = false) => {
   const config = {
     headers: await getHeaders(requireAuth),
-    credentials: 'include', // Importante para incluir cookies de sesión (para usuarios anónimos)
   };
   
   return config;
@@ -140,11 +128,12 @@ const obtenerTokenValido = async () => {
 };
 
 export const carritoService = {
-  // Obtener items del carrito (no requiere autenticación - permite usuarios anónimos)
+  // Obtener el carrito: { items, avisos }. Los avisos informan productos que
+  // se quitaron o ajustaron porque cambio el stock.
   obtenerCarrito: async () => {
     const makeRequest = async () => {
-      const config = await getFetchConfig(false); // No requiere auth
-      return await fetch(`${API_URL}/carrito/`, config);
+      const config = await getFetchConfig(true);
+      return await fetch(`${API_URL}/carrito/?con_avisos=true`, config);
     };
     
     try {
@@ -274,26 +263,6 @@ export const carritoService = {
     }
   },
 
-  // Migrar carrito de invitado a usuario (cuando se autentica) - REQUIERE autenticación
-  migrarCarrito: async (sessionKey) => {
-    const makeRequest = async () => {
-      const config = await getFetchConfig(true); // SÍ requiere auth
-      return await fetch(`${API_URL}/carrito/migrar_a_usuario/`, {
-        method: 'POST',
-        ...config,
-        body: JSON.stringify({ session_key: sessionKey })
-      });
-    };
-
-    try {
-      const response = await makeRequest();
-      const handledResponse = await handleResponse(response, makeRequest);
-      return await handledResponse.json();
-    } catch (error) {
-            throw error;
-    }
-  },
-
   // Obtener perfil del usuario autenticado
   obtenerPerfilUsuario: async () => {
     const makeRequest = async () => {
@@ -320,7 +289,7 @@ export const carritoService = {
   }
 };
 
-// Servicio para órdenes de invitados
+// Servicio de compras (solo usuarios autenticados)
 export const ordenService = {
   // Crear orden de usuario autenticado - REQUIERE autenticación
   crearOrdenUsuario: async (datos = {}) => {
@@ -340,84 +309,29 @@ export const ordenService = {
     } catch (error) {
       throw error;
     }
-  },
-
-  // Crear orden de invitado (no requiere autenticación) - MÉTODO ANTERIOR
-  crearOrdenInvitado: async (datosInvitado) => {
-    const makeRequest = async () => {
-      const config = await getFetchConfig(false); // No requiere auth
-      return await fetch(`${API_URL}/ordenes/ordenes/crear_orden_invitado/`, {
-        method: 'POST',
-        ...config,
-        body: JSON.stringify(datosInvitado)
-      });
-    };
-
-    try {
-      const response = await makeRequest();
-      const handledResponse = await handleResponse(response, makeRequest, false);
-      return await handledResponse.json();
-    } catch (error) {
-      throw error;
-    }
-  },
-
-  // NUEVO: Preparar pago de invitado sin crear orden (hasta que se confirme pago)
-  prepararPagoInvitado: async (datosInvitado) => {
-    const sessionKey = datosInvitado.session_key || getGuestSessionKey();
-    const makeRequest = async () => {
-      const config = await getFetchConfig(false); // No requiere auth
-      return await fetch(`${API_URL}/ordenes/ordenes/preparar_pago_invitado/`, {
-        method: 'POST',
-        ...config,
-        body: JSON.stringify({ ...datosInvitado, session_key: sessionKey })
-      });
-    };
-
-    try {
-      const response = await makeRequest();
-      const handledResponse = await handleResponse(response, makeRequest, false);
-      return await handledResponse.json();
-    } catch (error) {
-      throw error;
-    }
   }
 };
 
 // Servicio para MercadoPago siguiendo documentación oficial
 export const mercadoPagoService = {
-  // Crear preferencia de pago (usuarios autenticados e invitados)
+  // Consulta si la compra ya fue pagada (el backend le pregunta a Mercado Pago)
+  verificarPago: async (ordenId) => {
+    const config = await getFetchConfig(true);
+    const response = await fetch(`${API_URL}/pagos/pagos/verificar/`, {
+      method: 'POST',
+      ...config,
+      body: JSON.stringify({ orden_id: ordenId })
+    });
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return await response.json();
+  },
+
+  // Crear la preferencia de pago de una compra del usuario autenticado
   crearPreferencia: async (ordenId) => {
     const makeRequest = async () => {
-      // Verificar si hay token (usuario autenticado) o no (invitado)
-      const accessToken = localStorage.getItem('access_token');
-      let token = null;
-      
-      if (accessToken && !isTokenExpired(accessToken)) {
-        token = accessToken;
-      } else if (accessToken && isTokenExpired(accessToken)) {
-        try {
-          token = await refreshAccessToken();
-        } catch (error) {
-          // Si falla el refresh, continuar sin token (usuario invitado)
-          token = null;
-        }
-      }
-      
-      const config = {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Key': getGuestSessionKey()
-        }
-      };
-
-      // Solo agregar Authorization si hay token
-      if (token) {
-        config.headers['Authorization'] = `Bearer ${token}`;
-      }
-
+      const config = await getFetchConfig(true);
       return await fetch(`${API_URL}/pagos/pagos/crear-preferencia/`, {
+        method: 'POST',
         ...config,
         body: JSON.stringify({ orden_id: ordenId })
       });
@@ -434,85 +348,6 @@ export const mercadoPagoService = {
       return await response.json();
     } catch (error) {
       throw error;
-    }
-  },
-
-  // NUEVO: Crear preferencia desde carrito (sin orden creada) para invitados
-  crearPreferenciaDesdeCarrito: async (sessionKey) => {
-    const key = sessionKey || getGuestSessionKey();
-    const makeRequest = async () => {
-      const config = {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Key': key
-        }
-      };
-
-      return await fetch(`${API_URL}/pagos/pagos/crear-preferencia/`, {
-        ...config,
-        body: JSON.stringify({ session_key: key })
-      });
-    };
-
-    try {
-      const response = await makeRequest();
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      
-      return await response.json();
-    } catch (error) {
-      throw error;
-    }
-  },
-
-  // Verificar estado del pago (usuarios autenticados e invitados)
-  verificarPago: async (pagoId) => {
-    const makeRequest = async () => {
-      // Verificar si hay token (usuario autenticado) o no (invitado)
-      const accessToken = localStorage.getItem('access_token');
-      let token = null;
-      
-      if (accessToken && !isTokenExpired(accessToken)) {
-        token = accessToken;
-      } else if (accessToken && isTokenExpired(accessToken)) {
-        try {
-          token = await refreshAccessToken();
-        } catch (error) {
-          // Si falla el refresh, continuar sin token (usuario invitado)
-                    token = null;
-        }
-      }
-      
-      const config = {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      };
-
-      // Solo agregar Authorization si hay token
-      if (token) {
-        config.headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      return await fetch(`${API_URL}/pagos/${pagoId}/`, config);
-    };
-
-    try {
-      const response = await makeRequest();
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      
-      return await response.json();
-    } catch (error) {
-            throw error;
     }
   }
 };

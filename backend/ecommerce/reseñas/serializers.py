@@ -12,7 +12,9 @@ class ReseñaSerializer(serializers.ModelSerializer):
         read_only_fields = ['usuario_nombre', 'fecha']
 
     def get_usuario_nombre(self, obj):
-        return "Comprador Verificado"
+        # Se muestra el nombre y la inicial del apellido del comprador
+        inicial = f" {obj.usuario.last_name[:1]}." if obj.usuario.last_name else ""
+        return f"{obj.usuario.first_name}{inicial}"
 
     def validate(self, data):
         request = self.context.get('request')
@@ -27,6 +29,7 @@ class ReseñaSerializer(serializers.ModelSerializer):
                 FROM linea_compra lc
                 JOIN compra c ON c.id_compra = lc.id_compra
                 WHERE c.id_usuario = %s AND lc.id_producto = %s
+                  AND c.estado IN ('pagado', 'procesando', 'enviado', 'entregado')
                 LIMIT 1
                 """,
                 [request.user.id, producto.id],

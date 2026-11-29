@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
+import { useSearchParams, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Check, X, Clock, AlertCircle, Home, ShoppingBag } from 'lucide-react';
@@ -12,7 +12,9 @@ const EstadoPago = () => {
   const navigate = useNavigate();
   const { ordenId } = useParams();
   const { cargarCarrito } = useCarrito();
-  const [estado, setEstado] = useState('verificando');
+  // Si viene del checkout, el pago ya fue verificado y se muestra directo
+  const estadoVerificado = useLocation().state?.estadoVerificado;
+  const [estado, setEstado] = useState(estadoVerificado || 'verificando');
   const [datosPago, setDatosPago] = useState(null);
   const [error, setError] = useState('');
 
@@ -28,6 +30,11 @@ const EstadoPago = () => {
 
     if (currentPath.includes('/pago/procesar/') && ordenId) {
       procesarPago();
+    } else if (estadoVerificado) {
+      localStorage.removeItem('costo_envio');
+      localStorage.removeItem('metodo_entrega');
+      if (cargarCarrito) cargarCarrito();
+      if (external_reference) setDatosPago({ external_reference, status: estadoVerificado === 'exitoso' ? 'approved' : 'rejected' });
     } else {
       verificarEstadoPago();
     }
@@ -55,38 +62,32 @@ const EstadoPago = () => {
     try {
       setEstado('verificando');
 
-      const currentPath = window.location.pathname;
-      const isApproved = currentPath.includes('exitoso') || status === 'approved' || collection_status === 'approved';
-      const isRejected = currentPath.includes('fallido') || status === 'rejected' || collection_status === 'rejected';
-      const isPending = currentPath.includes('pendiente') || status === 'pending' || collection_status === 'pending';
-
-      let nuevoEstado = isApproved ? 'exitoso' : (isRejected ? 'rechazado' : (isPending ? 'pendiente' : 'desconocido'));
-      setEstado(nuevoEstado);
-
-      // Notificar al backend para que actualice la orden a 'pagado' en la base de datos
-      const token = localStorage.getItem('access_token');
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
+      // El estado real del pago lo confirma el backend consultando a Mercado Pago
+      let estadoMP = null;
       try {
-        await fetch(`${API_BASE_URL}/pagos/pagos/confirmar-retorno/`, {
+        const token = localStorage.getItem('access_token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const response = await fetch(`${API_BASE_URL}/pagos/pagos/confirmar-retorno/`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({
-            payment_id: payment_id || '',
-            external_reference: external_reference || ordenId || '',
-            status: isApproved ? 'approved' : (isRejected ? 'rejected' : status || collection_status || 'approved'),
-            collection_status: collection_status || ''
-          })
+          body: JSON.stringify({ payment_id: payment_id || '', external_reference: external_reference || '' })
         });
+        const data = await response.json();
+        estadoMP = data.status;
       } catch (backendErr) {
-        console.warn('No se pudo sincronizar retorno con el backend:', backendErr);
+        console.warn('No se pudo verificar el pago con el backend:', backendErr);
       }
+
+      const isApproved = estadoMP === 'approved';
+      const isRejected = estadoMP === 'rejected' || estadoMP === 'cancelled'
+        || (!isApproved && window.location.pathname.includes('fallido'));
+      // Si no se pudo verificar, se muestra como pendiente (nunca como aprobado)
+      setEstado(isApproved ? 'exitoso' : (isRejected ? 'rechazado' : 'pendiente'));
 
       if (isApproved) {
         // Limpiar datos temporales de compra y refrescar carrito
         try {
-          localStorage.removeItem('guest_data');
           localStorage.removeItem('costo_envio');
           localStorage.removeItem('metodo_entrega');
           localStorage.removeItem('orden_pendiente');
@@ -102,7 +103,7 @@ const EstadoPago = () => {
         setDatosPago({
           payment_id,
           external_reference,
-          status: status || collection_status || (isApproved ? 'approved' : '')
+          status: estadoMP || status || collection_status || ''
         });
       }
     } catch (error) {
@@ -133,9 +134,9 @@ const EstadoPago = () => {
   }, [estado, navigate]);
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
@@ -314,7 +315,7 @@ const EstadoPago = () => {
                   {external_reference && (
                     <div className="flex justify-between">
                       <span>Orden:</span>
-                      <span>#{external_reference.replace('orden_', '')}</span>
+                      <span>#{external_reference.startsWith('bm-') ? external_reference.split('-')[1] : external_reference}</span>
                     </div>
                   )}
                   {datosPago.payment_method && (

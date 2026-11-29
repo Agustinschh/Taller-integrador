@@ -11,6 +11,18 @@ class CategoriaSimpleSerializer(serializers.ModelSerializer):
         fields = ['id', 'nombre']
 
 
+class EdadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Edad
+        fields = ['id', 'rango']
+
+
+class PeliculaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Pelicula
+        fields = ['id', 'nombre']
+
+
 class ProductoSerializer(serializers.ModelSerializer):
     categorias = serializers.SerializerMethodField()
     categoria_ids = serializers.ListField(

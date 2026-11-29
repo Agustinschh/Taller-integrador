@@ -1,143 +1,98 @@
-# 📘 Manual y Explicativo Integral del Sistema E-Commerce
-> **Dirigido a:** Áreas de Negocio, Marketing, Operaciones, Ventas, Finanzas y Dirección  
-> **Objetivo:** Explicar de manera clara, didáctica y no técnica el funcionamiento integral de la plataforma de comercio electrónico.
+# Bloque Mundo: cómo funciona el sistema
 
----
+Explicación funcional de la tienda, sin detalles de programación. Para la parte técnica ver [ARQUITECTURA_TECNICA.md](ARQUITECTURA_TECNICA.md).
 
-## 🏬 1. Introducción: ¿Qué es este sistema y cómo funciona?
+## 1. Qué es
 
-Para comprender el sistema sin tecnicismos informáticos, podemos compararlo con el funcionamiento de una **gran tienda comercial física moderna**, compuesta por cuatro áreas clave interconectadas:
+Bloque Mundo es un comercio de Concepción del Uruguay que vende sets LEGO y que hasta ahora atendía solo en su local. Esta tienda online le permite vender en todo el país: los clientes eligen productos, los pagan con Mercado Pago y los reciben por correo o los retiran en el local. Los administradores gestionan el catálogo, el stock, las compras y las promociones desde un panel.
 
-```
-+-----------------------------------------------------------------------------------+
-|                            TIENDA E-COMMERCE INTEGRAL                             |
-+-----------------------------------------------------------------------------------+
-|                                                                                   |
-|   [ 🏪 VIDRIERA Y SALÓN ]  <--->  [ 🧑‍💼 GERENCIA Y CONTROL ] <---> [ 🗄️ DEPÓSITO ] |
-|   (Frontend Web / React)          (Backend / Reglas de Negocio)    (Base de Datos)|
-|                                                |                                  |
-|                               +----------------+----------------+                 |
-|                               |                                 |                 |
-|                               v                                 v                 |
-|                     [ 💳 CAJA REGISTRADORA ]         [ 🚚 LOGÍSTICA Y FLETE ]     |
-|                          (Mercado Pago)                 (Correo Argentino)        |
-+-----------------------------------------------------------------------------------+
-```
+## 2. Recorrido del cliente
 
-1. **La Vidriera y Salón de Ventas (Frontend):** Todo lo que el cliente ve y toca en su pantalla (computadora o celular): fotos, descripciones, precios, botones de compra y carrito.
-2. **La Gerencia y Oficina Central (Backend):** El "cerebro" del sistema. Se encarga de comprobar si hay stock antes de confirmar una venta, calcular costos de envío, aplicar cupones de descuento y comunicarse con los bancos.
-3. **El Depósito Central y Archivo (Base de Datos):** El libro de registros permanente donde se guardan clientes, productos, niveles de stock, pedidos históricos y comprobantes.
-4. **Los Aliados Externos:**
-   - **Caja de Cobro Segura (Mercado Pago):** Valida tarjetas, previene fraudes y acredita el dinero.
-   - **Logística y Fletes (Correo Argentino):** Calcula en tiempo real cuánto cuesta enviar un paquete según el código postal del comprador.
+### Navegar el catálogo
 
----
+Cualquier persona, aunque no tenga cuenta, puede ver los productos.
 
-## 🔄 2. El Recorrido del Cliente: Paso a Paso de una Compra
+- **Menú**: Inicio, Productos, Categorías, Por edad, Por película, Ofertas y Combos.
+  - **Categorías**: tipo de set (Technic, City, Creator & Icons, Friends, Speed Champions y Películas y videojuegos).
+  - **Por edad**: 0-3, 4-6, 7-11, 12-17 años y 18+.
+  - **Por película**: Star Wars, Harry Potter, Marvel, Super Mario y otras franquicias.
+- **Catálogo**: muestra todos los productos con filtros combinables por categoría, edad, película, rango de precio y "solo con stock", y se puede ordenar por nombre, precio o novedad.
+- **Buscador** en la parte superior, por nombre del producto.
+- **Disponibilidad**: cada producto indica si está disponible, si quedan pocas unidades, si es la última unidad o si no tiene stock.
+- **Inicio**: carrusel de imágenes, ofertas vigentes, productos destacados, accesos por edad y por película, y novedades.
 
-El sistema guía al comprador a través de un proceso fluido, rápido y transparente:
+### Crear una cuenta e iniciar sesión
 
-```
-[ Paso 1: Exploración ]
-      │
-      ▼
-[ Paso 2: Carrito y Deseos ]
-      │
-      ▼
-[ Paso 3: Cotización de Envío ] (Ingreso de Código Postal -> Correo Argentino)
-      │
-      ▼
-[ Paso 4: Pago Seguro ] (Redirección a Mercado Pago)
-      │
-      ▼
-[ Paso 5: Confirmación ] (Descuento automático de Stock y Generación de Orden)
-```
+Para comprar, comentar o guardar favoritos hay que registrarse. El registro pide nombre y apellido, email, contraseña, dirección de envío y código postal. Después se inicia sesión con el email y la contraseña.
 
-### Detalle de cada paso:
+### Carrito
 
-1. **Exploración y Selección:**
-   - El cliente busca productos por categoría, **rango etario** (5 etapas desde `0 - 3 años` hasta `18+ Adultos`), **saga/película** (Star Wars, Harry Potter, Marvel, Technic, etc.), revisa combos promocionales o mira las ofertas activas.
-   - Puede ver opiniones verificadas (solo de compradores reales), fotos y calificaciones de otros compradores antes de decidir.
+- Se agregan productos o combos. Si no inició sesión, la tienda lo lleva al inicio de sesión.
+- Si un producto tiene una promoción vigente, se agrega con el precio rebajado.
+- El carrito queda guardado: el cliente puede volver otro día y seguir comprando.
+- Agregar al carrito no reserva el producto. Si mientras tanto se quedó sin stock, al volver se quita del carrito (o se ajusta la cantidad) y se muestra un aviso.
 
-2. **Carga al Carrito y Lista de Deseos:**
-   - Agrega artículos individuales o **combos con precio promocional cerrado** al carrito. El carrito recuerda los productos incluso si el cliente cierra la ventana y regresa días después.
-   - **Protección contra carritos fantasma:** El carrito nunca bloquea ni descuenta stock mientras el cliente navega; además, limpia automáticamente productos pausados o agotados y ajusta cantidades al stock real disponible.
-   - Si no puede comprar de inmediato, puede guardar artículos en su "Lista de Deseos" (*Wishlist*).
+### Envío
 
-3. **Cálculo de Envío en Tiempo Real:**
-   - En el Checkout (caja) o en el Carrito, el cliente escribe su Código Postal.
-   - El sistema calcula de forma instantánea el costo de envío directamente desde la función de **PostgreSQL** (`calcular_costo_envio`) combinada con las zonas de Correo Argentino (desde el centro de distribución en Entre Ríos, CP 3260) y presenta 3 opciones:
-     - **Envío a Domicilio:** Directo a la puerta.
-     - **Retiro en Sucursal de Correo:** Opción más económica.
-     - **Retiro en Local:** Sin costo para clientes cercanos.
-   - **Beneficio Automático:** Si el carrito supera el monto mínimo fijado ($50.000 ARS), el sistema bonifica el flete como **Envío Gratis**.
+En el carrito, el cliente ingresa su código postal y ve las opciones:
 
-4. **Aplicación de Cupones:**
-   - Si el cliente posee un cupón de marketing (ej: `VERANO20`), lo ingresa y el sistema valida vigencia, uso previo y fecha de vencimiento aplicando el descuento sobre el subtotal de productos.
+- **Envío a domicilio**: costo básico de $3.500 más un recargo según la zona del código postal.
+- **Retiro en el local**: sin costo.
+- **Envío gratis**: las compras que superan el monto configurado por el administrador (por defecto $50.000) no pagan envío.
 
-5. **Pago Seguro con Mercado Pago:**
-   - El cliente abona con tarjeta de crédito, débito o dinero en cuenta.
-   - Los datos bancarios nunca quedan expuestos ni se almacenan en nuestros servidores.
+### Pago
 
-6. **Cierre de Venta Automático y Trazabilidad de Stock:**
-   - Al concretarse la compra, el motor **PostgreSQL** registra el pedido, descuenta automáticamente las unidades de cada producto (incluyendo los sets que componen un combo) y deja constancia en el historial de movimientos de stock (`movimiento_stock`).
-   - Si un pago es rechazado o cancelado, la base de datos **repone automáticamente el stock** de los productos involucrados mediante un disparador (trigger) sin intervención manual.
+1. En el checkout el cliente confirma sus datos y, si tiene, ingresa un **cupón de descuento**.
+2. Se crea la compra y se reservan los productos.
+3. El cliente paga en la página de **Mercado Pago**, el único medio de pago, con tarjeta, débito o dinero en cuenta.
+4. Al volver, la tienda verifica el pago con Mercado Pago:
+   - **aprobado**: la compra queda pagada, se genera el **comprobante de compra**, la ventana de Mercado Pago se cierra sola y el cliente es redirigido al inicio;
+   - **rechazado**: la compra se cancela y los productos vuelven a estar disponibles;
+   - **pendiente**: queda a la espera de la confirmación de Mercado Pago.
 
----
+### Después de la compra
 
-## 🧩 3. Módulos Principales del Sistema
+- **Mis compras**: historial con el estado de cada compra (pendiente de pago, pagado, procesando, enviado, entregado o cancelado).
+- **Comprobante**: en el detalle de una compra pagada, "Ver comprobante" lo abre para descargarlo como PDF o imprimirlo, y "Enviar por email" lo manda al email del cliente.
+- **Comentarios**: el cliente puede calificar y comentar los productos que compró y pagó. Quien no los compró no puede comentar.
+- **Favoritos**: lista de productos guardados para más adelante.
 
-### 📦 A. Gestión de Catálogo, Edades, Sagas y Combos
-- **Fichas Completas:** Carga de nombres, descripciones, imágenes, precios, categoría temática, rango de edad (`edad`) y saga/película (`pelicula`).
-- **Combos con Precio Cerrado:** Desde el Panel Admin se arman paquetes combinando varios sets a un precio promocional fijo. El stock de cada producto se descuenta recién cuando el cliente concreta la compra del combo.
-- **Alertas de Inventario Crítico:** Vista dedicada en PostgreSQL (`vista_inventario_critico`) que identifica automáticamente productos agotados o con stock bajo (≤ 3 unidades).
-- **Sistema de Reseñas Verificadas:** La propia base de datos valida que únicamente usuarios que hayan comprado previamente un producto puedan calificarlo y dejar una reseña.
+## 3. Panel de administración
 
-### 💳 B. Pasarela de Pagos (Mercado Pago)
-- Procesamiento en Pesos Argentinos (**ARS**).
-- Sincronización inmediata de estados de pago (`Aprobado`, `Pendiente`, `Rechazado`).
-- Protección y cumplimiento con normativas de seguridad financiera.
+Los administradores (el sistema tiene dos, con permisos completos) entran desde el menú de usuario, en "Administrador del panel". El panel tiene seis pestañas:
 
-### 🚚 C. Motor de Envíos y Tarifas (Correo Argentino)
-- Detección automática de provincias y zonas logísticas.
-- Parámetros flexibles para definir promociones de fletes bonificados.
-- Diferenciación de costos para envíos a domicilio y retiros por sucursal.
+| Pestaña | Para qué sirve |
+|---|---|
+| **Catálogo** | Dar de alta, editar y dar de baja productos; cargar la imagen; asignar categoría, edad y película; actualizar el stock; marcar productos destacados. |
+| **Combos** | Armar combos con varios productos y un precio especial. |
+| **Compras** | Ver todas las compras, buscarlas por número o cliente y avanzarlas a procesando, enviado y entregado. Una compra que nunca se pagó se puede cancelar y el stock se repone. Desde el detalle se ve, descarga o envía por email el comprobante. |
+| **Promociones** | Crear descuentos en porcentaje para un producto durante un período (desde y hasta), pausarlos o eliminarlos. Arriba se configura el monto a partir del cual el envío es gratis. |
+| **Cupones** | Crear cupones de descuento en porcentaje, con fecha de vencimiento. Cada cupón se usa una sola vez. |
+| **Reporte de ventas** | Ingresos, cantidad de compras, ticket promedio, productos más vendidos y exportación a CSV. |
 
-### 👥 D. Cuentas de Usuario y Clientes
-- Registro e inicio de sesión seguro.
-- Panel del cliente con **Historial de Compras** y seguimiento de estados de sus pedidos.
+## 4. Requerimientos cubiertos
 
----
+| Requerimiento | Dónde se cumple |
+|---|---|
+| Carrito para guardar productos y comprarlos más adelante | Carrito persistente del usuario |
+| Listar productos según categorías | Menú Categorías y filtro del catálogo |
+| Mostrar disponibilidad (sin stock, pocas unidades, disponible, última unidad) | Tarjetas y detalle de producto |
+| Buscador con filtros por edad, película y rango de precio | Catálogo y buscador |
+| Único medio de pago: Mercado Pago | Checkout Pro de Mercado Pago |
+| Costo de envío según el código postal y costo básico | Cotización en el carrito |
+| Envío gratis a partir de un monto configurable | Pestaña Promociones del panel |
+| Solo comentan los usuarios que compraron | Comentarios del producto |
+| Dos administradores con permisos completos | Usuarios con `es_admin` |
+| Gestionar compras, alta de productos y stock | Pestañas Compras y Catálogo |
+| Diseño responsive | Toda la tienda y el panel se adaptan al celular |
+| Solo usuarios autenticados compran y comentan | Carrito, checkout y comentarios exigen iniciar sesión |
+| Registrar nombre y apellido, email, dirección y código postal | Formulario de registro |
+| Redirigir al inicio cuando la compra se completa | Pantalla de pago aprobado |
+| Destacar productos, promociones y combos | Productos destacados, Ofertas y Combos |
+| Promociones definidas por períodos | Pestaña Promociones |
+| Cupones en porcentaje | Pestaña Cupones y checkout |
+| Sección de productos favoritos | Favoritos |
+| Administradores crean promociones, combos y descuentos | Pestañas Promociones, Combos y Cupones |
+| Carrusel de imágenes en la página principal | Inicio |
 
-## 📊 4. El Panel de Control para el Negocio (Dashboard Administrativo)
-
-El equipo de administración, ventas y logística cuenta con un panel privado para operar la tienda sin necesidad de solicitar cambios a programadores:
-
-| Tarea Cotidiana | ¿Cómo se realiza en el sistema? |
-| :--- | :--- |
-| **Cargar un nuevo producto** | Desde un formulario visual: se suben fotos, precio, categoría y cantidad disponible. |
-| **Actualizar precios o stock** | Se edita directamente el valor del producto y se refleja en tiempo real en la tienda. |
-| **Pausar un producto sin stock** | Con un solo clic se desactiva para que no aparezca en la tienda hasta nuevo ingreso. |
-| **Controlar pedidos entrantes** | Visualización centralizada de todas las órdenes, estados de pago y datos de envío del cliente. |
-| **Crear promociones y cupones** | Configuración de códigos de descuento, porcentajes y límites de uso. |
-
----
-
-## 🛡️ 5. Seguridad, Confiabilidad y Escalabilidad
-
-1. **Protección de Datos:**
-   - Las contraseñas de los usuarios están fuertemente encriptadas.
-   - Los pagos se procesan a través de canales cifrados de nivel bancario.
-2. **Control Anti-Sobrevenda:**
-   - El sistema descuenta el stock de manera atómica al concretarse el pago, evitando que dos personas compren el último artículo disponible al mismo tiempo.
-3. **Disponibilidad 24/7:**
-   - La tienda se mantiene activa y cobrando los 365 días del año sin requerir personal de guardia para procesar las ventas.
-
----
-
-## 🎯 6. Resumen Ejecutivo: ¿Qué valor aporta a la empresa?
-
-* **Automatización del Proceso Comercial:** Desde que el cliente entra hasta que el pedido queda listo para empaquetar, no se requiere trabajo manual de cotización o cobro.
-* **Experiencia de Usuario Profesional:** Diseño ágil y optimizado para compras desde teléfonos móviles y computadoras.
-* **Autonomía Operativa:** El equipo de marketing y catálogo puede lanzar productos, promociones y combos de manera independiente y en minutos.
-* **Trazabilidad y Control Total:** Toda transacción deja un registro auditable con fecha, hora, monto, cliente y comprobante de pago.
+Fuera de alcance, según lo acordado: las cancelaciones de compras ya pagadas y la facturación se gestionan por fuera de la aplicación. El comprobante de compra que genera el sistema no es una factura.

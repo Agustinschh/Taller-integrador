@@ -104,9 +104,11 @@ class ProductoAdmin(admin.ModelAdmin):
 
     def thumbnail_display(self, obj):
         if obj.imagen:
+            img = str(obj.imagen)
+            url = img if img.startswith('http') else obj.imagen.url
             return format_html(
                 '<img src="{}" style="width: 50px; height: 50px; border-radius: 5px; object-fit: cover;" />',
-                obj.imagen.url
+                url
             )
         return format_html(
             '<div style="width: 50px; height: 50px; background: #f0f0f0; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #666;">Sin imagen</div>'
@@ -213,7 +215,7 @@ class ProductoAdmin(admin.ModelAdmin):
     help_texts = {
         'nombre': 'Nombre del producto que aparecerá en la tienda.',
         'descripcion': 'Descripción detallada del producto para los clientes.',
-        'precio': 'Precio en pesos chilenos (sin puntos ni comas).',
+        'precio': 'Precio en pesos argentinos (sin puntos ni comas).',
         'stock': 'Cantidad disponible en inventario.',
         'imagen': 'Imagen principal del producto. Recomendado: 800x800px.',
         'activo': 'Desmarcar para ocultar el producto de la tienda sin eliminarlo.',

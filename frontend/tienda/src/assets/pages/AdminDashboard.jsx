@@ -31,18 +31,25 @@ import {
   Gift,
   Boxes,
   Percent,
-  Minus
+  Minus,
+  Tag,
+  Ticket
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
+import AdminCompras from '../components/admin/AdminCompras';
+import AdminPromociones from '../components/admin/AdminPromociones';
+import AdminCupones from '../components/admin/AdminCupones';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
 
   // Pestaña Activa ('catalogo' | 'combos' | 'reportes')
   const [activeTab, setActiveTab] = useState('catalogo');
+  // Al tocar "Actualizar" se vuelven a cargar las pestañas de compras, promociones y cupones
+  const [recargaPanel, setRecargaPanel] = useState(0);
 
   // Estados de datos de catálogo
   const [productos, setProductos] = useState([]);
@@ -593,9 +600,9 @@ const AdminDashboard = () => {
 
   // Formateador de precios
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price || 0);
   };
@@ -610,7 +617,7 @@ const AdminDashboard = () => {
     const headers = ['ID Orden', 'Fecha', 'Cliente / Email', 'Método Entrega', 'Estado', 'Total ($)'];
     const rows = reportData.ordenes_recientes.map(ord => [
       ord.id,
-      new Date(ord.fecha).toLocaleString('es-CL'),
+      new Date(ord.fecha).toLocaleString('es-AR'),
       ord.email_contacto || ord.nombre_completo || 'Invitado',
       ord.metodo_entrega === 'delivery' ? 'Delivery' : 'Retiro en Tienda',
       ord.estado,
@@ -768,7 +775,7 @@ const AdminDashboard = () => {
               Administración Central
             </h1>
             <p className="text-slate-500 text-sm mt-1">
-              Gestiona productos, packs de combos, stock y analiza el rendimiento comercial de la tienda.
+              Gestiona productos, stock, combos, compras, promociones y cupones, y analiza las ventas de la tienda.
             </p>
           </div>
 
@@ -779,7 +786,8 @@ const AdminDashboard = () => {
               onClick={() => {
                 if (activeTab === 'catalogo') cargarDatosIniciales();
                 else if (activeTab === 'combos') cargarCombos();
-                else cargarReporteVentas();
+                else if (activeTab === 'reportes') cargarReporteVentas();
+                else setRecargaPanel((n) => n + 1);
               }}
               disabled={loading || loadingCombos || loadingReport}
               className="flex items-center gap-2 border-slate-200 text-slate-700 hover:bg-slate-50"
@@ -857,6 +865,26 @@ const AdminDashboard = () => {
             </Badge>
           </button>
 
+          {/* Pestañas de compras, promociones y cupones */}
+          {[
+            { id: 'compras', label: 'Compras', icono: ShoppingCart, color: 'bg-emerald-600' },
+            { id: 'promociones', label: 'Promociones', icono: Tag, color: 'bg-orange-600' },
+            { id: 'cupones', label: 'Cupones', icono: Ticket, color: 'bg-pink-600' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap transition-all ${
+                activeTab === tab.id
+                  ? `${tab.color} text-white shadow-sm`
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <tab.icono className="h-4 w-4" />
+              <span>{tab.label}</span>
+            </button>
+          ))}
+
           {/* Pestaña Reporte de Ventas */}
           <button
             onClick={() => {
@@ -877,6 +905,11 @@ const AdminDashboard = () => {
             </span>
           </button>
         </div>
+
+        {/* CONTENIDO PESTAÑAS: COMPRAS, PROMOCIONES Y CUPONES */}
+        {activeTab === 'compras' && <AdminCompras key={recargaPanel} notificar={(tipo, msg) => mostrarNotificacion(msg, tipo)} />}
+        {activeTab === 'promociones' && <AdminPromociones key={recargaPanel} notificar={(tipo, msg) => mostrarNotificacion(msg, tipo)} />}
+        {activeTab === 'cupones' && <AdminCupones key={recargaPanel} notificar={(tipo, msg) => mostrarNotificacion(msg, tipo)} />}
 
         {/* CONTENIDO PESTAÑA 1: GESTIÓN DE CATÁLOGO */}
         {activeTab === 'catalogo' && (
@@ -1083,7 +1116,7 @@ const AdminDashboard = () => {
                               </Badge>
                             ) : Number(prod.stock) <= 5 ? (
                               <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 font-semibold">
-                                Bajo stock ({prod.stock})
+                                Stock bajo ({prod.stock})
                               </Badge>
                             ) : (
                               <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 font-semibold">
@@ -1653,7 +1686,7 @@ const AdminDashboard = () => {
                             <tr key={ord.id} className="hover:bg-slate-50/50">
                               <td className="py-3 px-4 font-bold text-blue-600">#{ord.id}</td>
                               <td className="py-3 px-4 text-xs text-slate-500">
-                                {new Date(ord.fecha).toLocaleDateString('es-CL', {
+                                {new Date(ord.fecha).toLocaleDateString('es-AR', {
                                   day: '2-digit',
                                   month: 'short',
                                   year: 'numeric',

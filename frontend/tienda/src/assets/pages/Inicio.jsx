@@ -1,8 +1,7 @@
 import AgeCategories from "../components/AgeCategories";
 import ProductSlider from "../components/ProductSlider";
 import AdvertisementBanner from "../components/AdversisementBanner";
-import AdvertisementBanner2 from "../components/AdversisementBanner2";
-import ProductCard from "../components/ProductCard";
+import MovieCategories from "../components/MovieCategories";
 import React, { useEffect, useState } from "react";
 import { HeroSection } from "../components/HeroSection";
 import API_BASE_URL from '../../config';
@@ -93,8 +92,34 @@ const Inicio = () => {
               title="⭐ Productos Destacados"
               maxVisible={4}
               maxTotal={8}
-              viewMoreLink="/destacados?destacados=true"
+              viewMoreLink="/productos?destacados=true"
               viewMoreText="Ver todos los destacados"
+            />
+          </div>
+        )}
+
+        {/* Comprar por edad */}
+        <section className="py-2">
+          <AgeCategories />
+        </section>
+
+        {/* Comprar por pelicula */}
+        {!loading && <MovieCategories products={products} />}
+
+        {/* Nuevos productos */}
+        {loading ? (
+          <div className="text-center py-8 text-slate-500 text-sm">
+            Cargando nuevos lanzamientos...
+          </div>
+        ) : (
+          <div>
+            <ProductSlider
+              products={products}
+              title="✨ Nuevos Productos"
+              maxVisible={4}
+              maxTotal={8}
+              viewMoreLink="/productos?orden=nuevos"
+              viewMoreText="Ver todo el catálogo"
             />
           </div>
         )}
@@ -104,34 +129,11 @@ const Inicio = () => {
           <AdvertisementBanner />
         </div>
 
-        {/* Nuevos productos con slider */}
-        {loading ? (
-          <div className="text-center py-8 text-slate-500 text-sm">
-            Cargando nuevos lanzamientos...
-          </div>
-        ) : (
-          <div>
-            <ProductSlider 
-              products={products}
-              title="✨ Nuevos Productos"
-              maxVisible={4}
-              maxTotal={8}
-              viewMoreLink="/TodosProductos"
-              viewMoreText="Ver todo el catálogo"
-            />
-          </div>
-        )}
-
-        {/* Apartado de Categoría por Edad */}
-        <section className="py-2">
-          <AgeCategories />
-        </section>
-
-        {/* Botón para ver todos los productos */}
+        {/* Ver todo el catalogo */}
         {products.length > 0 && (
           <div className="text-center pt-2 pb-4">
             <button
-              onClick={() => window.location.href = '/TodosProductos'}
+              onClick={() => window.location.href = '/productos'}
               className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-white transition-all hover:opacity-95 shadow-md hover:shadow-lg cursor-pointer text-sm sm:text-base"
               style={{ backgroundColor: '#283655', border: '1px solid #D0E1F9' }}
             >
@@ -139,12 +141,6 @@ const Inicio = () => {
             </button>
           </div>
         )}
-
-        {/* Banner publicitario 2 */}
-        <div className="my-6 sm:my-8 overflow-hidden rounded-2xl shadow-xs">
-          <AdvertisementBanner2 />
-        </div>
-        
       </div>
     </div>
   );

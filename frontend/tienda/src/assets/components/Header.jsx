@@ -1,23 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
+import { useEnvioGratis, formatearMonto } from '../../hooks/useEnvioGratis';
 import { useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, Menu, X, User, Heart, Home } from 'lucide-react';
+import { Search, ShoppingBag, Menu, X, User, Heart } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import logo from '../img/logo.jpg';
+// Logo recortado (sin el margen blanco) para que se vea mas grande en el header
+import logo from '../img/logo_header.png';
 import { useCarrito } from '../../context/CarritoContext';
 import { useDeseos } from '../../context/DeseosContext';
 import API_BASE_URL from '../../config';
 import gsap from 'gsap';
+import { MenuEscritorio, MenuMovil } from './MenuPrincipal';
 
 
-const categories = [
-  { name: 'Star Wars™', slug: 'star-wars', path: '/categoria/star-wars' },
-  { name: 'Harry Potter™', slug: 'harry-potter', path: '/categoria/harry-potter' },
-  { name: 'Destacados', slug: 'destacados', path: '/destacados?destacados=true' },
-  { name: 'Combos', slug: 'combos', path: '/combos' },
-  { name: 'Ofertas', slug: 'ofertas', path: '/TodasOfertas' }
-];
 
 export function Header({ onSearchResults }) {
   const navigate = useNavigate();
@@ -31,6 +27,7 @@ export function Header({ onSearchResults }) {
   const [showSearchResults, setShowSearchResults] = useState(false);
 
   const { resumen: carritoResumen } = useCarrito();
+  const montoEnvioGratis = useEnvioGratis();
   const { resumen: deseosResumen } = useDeseos();
   
   const subMenuRef = useRef(null);
@@ -79,10 +76,7 @@ export function Header({ onSearchResults }) {
       
       if (response.ok) {
         const userData = await response.json();
-        const displayName = userData.username || 
-                           userData.first_name || 
-                           (userData.first_name && userData.last_name ? `${userData.first_name} ${userData.last_name}` : null) ||
-                           `Usuario ${userId}`;
+        const displayName = userData.first_name || userData.email || `Usuario ${userId}`;
         setUserName(displayName);
         if (userData.is_staff || userData.is_superuser) {
           setIsStaff(true);
@@ -180,9 +174,7 @@ export function Header({ onSearchResults }) {
       try {
         const decodedToken = JSON.parse(atob(token.split('.')[1]));
         
-        if (decodedToken.username) {
-          setUserName(decodedToken.username);
-        } else if (decodedToken.user_id) {
+        if (decodedToken.user_id) {
           fetchUserData(decodedToken.user_id, token);
         } else {
                   }
@@ -247,9 +239,9 @@ export function Header({ onSearchResults }) {
   };
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat('es-AR', {
       style: 'currency',
-      currency: 'CLP',
+      currency: 'ARS',
       minimumFractionDigits: 0,
     }).format(price);
   };
@@ -259,14 +251,6 @@ export function Header({ onSearchResults }) {
     navigate('/');
   };
 
-  const handleCategoryClick = (category) => {
-    setIsMenuOpen(false);
-    if (category.path) {
-      navigate(category.path);
-    } else {
-      navigate(`/categoria/${category.slug}`);
-    }
-  };
 
   useEffect(() => {
     if (headerCursorRef.current) {
@@ -318,7 +302,7 @@ export function Header({ onSearchResults }) {
       />
       
       <div className="display py-2 px-3 sm:px-4 text-center text-xs sm:text-sm font-bold relative z-10" style={{ background: 'var(--color-life-principal)', color: 'var(--color-life-background)' }}>
-        <p> Envío gratis en compras sobre $50.000 </p>
+        <p> Envío gratis en compras sobre {formatearMonto(montoEnvioGratis)} </p>
       </div>
 
       
@@ -329,7 +313,7 @@ export function Header({ onSearchResults }) {
             <img 
               src={logo} 
               alt="Bloque Mundo" 
-              className="h-11 sm:h-14 md:h-16 lg:h-20 w-auto max-w-[155px] sm:max-w-none object-contain cursor-pointer block" 
+              className="h-12 sm:h-14 md:h-16 lg:h-[76px] w-auto object-contain cursor-pointer block py-1" 
               onClick={handleLogoClick}
             />
           </div>
@@ -562,67 +546,13 @@ export function Header({ onSearchResults }) {
         </div>
 
         {/* Navegación de escritorio */}
-        <nav className="hidden md:block border-t" style={{ borderColor: '#38b100ff' }}>
-          <div className="display flex items-center gap-8 py-3">
-            {/* Botón HOME a la izquierda */}
-            <Button
-              variant="ghost"
-              className="flex items-center gap-2 transition-colors ml-8 btn-menu-home"
-              style={{ color: '#000000ff' }}
-              onMouseOver={e => {
-                    e.currentTarget.style.color = 'var(--color-life-background)';
-                    e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-              }}
-              onMouseOut={e => {
-                e.currentTarget.style.color = '#000000ff';
-                e.currentTarget.style.backgroundColor = 'transparent';
-              }}
-              onClick={handleLogoClick}
-            >
-              <Home className="h-4 w-4" />
-              Inicio
-            </Button>
-            
-            {/* Categorías centradas - Ocultas en móvil, visibles en desktop */}
-            <div className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 flex-1 overflow-x-auto">
-              {categories.map((category) => (
-                <Button
-                  key={category.slug}
-                  variant="ghost"
-                  className="transition-colors whitespace-nowrap text-sm xl:text-base px-2 xl:px-3 cursor-pointer"
-                  style={{ color: '#000000ff' }}
-                  onMouseOver={e => {
-                    e.currentTarget.style.color = 'var(--color-life-background)';
-                    e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.color = '#000000ff';
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                  onClick={() => handleCategoryClick(category)}
-                >
-                  {category.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </nav>
+        <MenuEscritorio />
       </div>
 
       {/* Navegación móvil */}
       {isMenuOpen && (
         <nav className="md:hidden border-t py-4" style={{ borderColor: '#f6dae7' }}>
           <div className="display flex flex-col gap-2 px-4">
-            {/* Botón HOME en móvil */}
-            <Button
-              variant="ghost"
-              className="justify-start"
-              style={{ color: '#000000ff' }}
-              onClick={handleLogoClick}
-            >
-              <Home className="h-4 w-4 mr-2" />
-              Inicio
-            </Button>
             {isStaff && (
               <Button
                 variant="ghost"
@@ -641,25 +571,7 @@ export function Header({ onSearchResults }) {
               <User className="h-4 w-4 mr-2" />
               Mi Cuenta
             </Button>
-            {categories.map((category) => (
-              <Button
-                key={category.slug}
-                variant="ghost"
-                className="justify-start"
-                style={{ color: '#000000ff' }}
-                onMouseOver={e => {
-                  e.currentTarget.style.color = '#0c0002ff';
-                  e.currentTarget.style.backgroundColor = 'var(--color-life-principal)';
-                }}
-                onMouseOut={e => {
-                  e.currentTarget.style.color = '#070001ff';
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                }}
-                onClick={() => handleCategoryClick(category)}
-              >
-                {category.name}
-              </Button>
-            ))}
+            <MenuMovil onNavegar={(path) => { setIsMenuOpen(false); navigate(path); }} />
           </div>
         </nav>
       )}

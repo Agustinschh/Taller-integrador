@@ -1,4 +1,4 @@
-from rest_framework import viewsets, permissions
+from rest_framework import viewsets, permissions, mixins
 from .models import Usuario
 from .serializers import UsuarioSerializer, RegistroUsuarioSerializer, UsuarioProfileSerializer
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -18,7 +18,8 @@ class IsOwnerOrAdmin(permissions.BasePermission):
 
         return obj == request.user
 
-class UsuarioViewSet(viewsets.ModelViewSet):
+class UsuarioViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
+                     mixins.UpdateModelMixin, viewsets.GenericViewSet):
     serializer_class = UsuarioSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrAdmin]
     

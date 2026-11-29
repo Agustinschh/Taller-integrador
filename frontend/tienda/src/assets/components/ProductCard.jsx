@@ -113,9 +113,9 @@ const ProductCard = ({ product }) => {
     : null;
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat("es-CL", {
+    return new Intl.NumberFormat("es-AR", {
       style: "currency",
-      currency: "CLP",
+      currency: "ARS",
       minimumFractionDigits: 0,
     }).format(price);
   };
@@ -222,11 +222,11 @@ const ProductCard = ({ product }) => {
             }}
           >
             <img
-              src={product.imagen || "/placeholder-product.jpg"}
+              src={product.imagen || "/placeholder-product.svg"}
               alt={product.nombre || "Producto"}
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
               onError={(e) => {
-                e.target.src = "/placeholder-product.jpg";
+                e.target.src = "/placeholder-product.svg";
               }}
             />
 
