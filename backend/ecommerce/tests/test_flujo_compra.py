@@ -58,8 +58,15 @@ class BaseBloqueMundo(APITestCase):
     def agregar(self, producto, cantidad=1):
         return self.client.post('/api/carrito/', {'producto_id': producto.id, 'cantidad': cantidad}, format='json')
 
+    DIRECCION = {
+        'direccion': 'Rocamora 50', 'departamento': '2B', 'localidad': 'Concepción del Uruguay',
+        'provincia': 'Entre Ríos', 'codigo_postal': '3260',
+    }
+
     def comprar(self, **datos):
         datos.setdefault('metodo_entrega', 'delivery')
+        if datos['metodo_entrega'] == 'delivery':
+            datos = {**self.DIRECCION, **datos}
         return self.client.post('/api/ordenes/ordenes/crear_orden_usuario/', datos, format='json')
 
 
@@ -93,6 +100,40 @@ class RegistroYLoginTests(BaseBloqueMundo):
         self.assertTrue(self.admin.is_staff)
         self.assertTrue(self.admin.has_perm('ordenes.change_orden'))
         self.assertFalse(self.cliente.has_perm('ordenes.change_orden'))
+
+
+class PerfilTests(BaseBloqueMundo):
+    URL = '/api/usuarios/perfil/'
+
+    def test_editar_datos_de_contacto(self):
+        self.login()
+        r = self.client.patch(self.URL, {
+            'first_name': 'Anita', 'last_name': 'Gómez', 'direccion': 'Urquiza 900', 'codigo_postal': '3280',
+        }, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.cliente.refresh_from_db()
+        self.assertEqual(
+            (self.cliente.first_name, self.cliente.last_name, self.cliente.direccion, self.cliente.codigo_postal),
+            ('Anita', 'Gómez', 'Urquiza 900', '3280'),
+        )
+
+    def test_el_email_no_se_puede_cambiar(self):
+        self.login()
+        email = self.cliente.email
+        self.client.patch(self.URL, {'email': 'otro@test.com'}, format='json')
+        self.cliente.refresh_from_db()
+        self.assertEqual(self.cliente.email, email)
+
+    def test_no_se_pueden_dejar_datos_vacios(self):
+        self.login()
+        r = self.client.patch(self.URL, {'direccion': '', 'first_name': ''}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('direccion', r.data)
+        self.assertIn('first_name', r.data)
+
+    def test_requiere_sesion(self):
+        r = self.client.patch(self.URL, {'first_name': 'X'}, format='json')
+        self.assertEqual(r.status_code, 401)
 
 
 class CatalogoTests(BaseBloqueMundo):
@@ -205,6 +246,44 @@ class CompraTests(BaseBloqueMundo):
         # calcular_costo_envio: base 3500, CP que empieza con 3 = zona local
         self.assertEqual(r.data['costo_envio'], 3500.0)
         self.assertEqual(r.data['total'], 23500.0)
+
+    def test_guarda_la_direccion_de_envio(self):
+        self.login()
+        self.agregar(self.yoda)
+        r = self.comprar()
+        envio = Envio.objects.get(orden_id=r.data['orden_id'])
+        self.assertEqual(
+            (envio.direccion, envio.departamento, envio.localidad, envio.provincia, envio.codigo_postal),
+            ('Rocamora 50', '2B', 'Concepción del Uruguay', 'Entre Ríos', '3260'),
+        )
+        orden = Orden.objects.get(id=r.data['orden_id'])
+        self.assertEqual(orden.direccion_envio, 'Rocamora 50, 2B, Concepción del Uruguay, Entre Ríos (CP 3260)')
+
+    def test_envio_a_domicilio_exige_la_direccion_completa(self):
+        self.login()
+        self.agregar(self.yoda)
+        r = self.comprar(localidad='', provincia='')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('localidad', r.data['error'])
+        self.assertIn('provincia', r.data['error'])
+        self.assertFalse(Orden.objects.filter(usuario=self.cliente).exists())
+
+    def test_departamento_es_opcional(self):
+        self.login()
+        self.agregar(self.yoda)
+        r = self.comprar(departamento='')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIsNone(Envio.objects.get(orden_id=r.data['orden_id']).departamento)
+
+    def test_costo_de_envio_segun_el_cp_de_la_direccion_elegida(self):
+        # El cliente se registro con CP 3260 pero envia a CP 1425 (base 3500 + 1500)
+        ConfiguracionEnvio.objects.update(monto_envio_gratis=Decimal('999999'))
+        self.login()
+        self.agregar(self.yoda)
+        r = self.comprar(codigo_postal='1425', provincia='Ciudad Autónoma de Buenos Aires', localidad='Palermo')
+        self.assertEqual(r.data['costo_envio'], 5000.0)
+        self.assertEqual(r.data['total'], 25000.0)
+        self.assertEqual(Pago.objects.get(orden_id=r.data['orden_id']).monto, Decimal('25000'))
 
     def test_envio_gratis_desde_monto_configurable(self):
         ConfiguracionEnvio.objects.update(monto_envio_gratis=Decimal('50000'))

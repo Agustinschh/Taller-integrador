@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ArrowLeft, CreditCard, User, Mail, MapPin, ShoppingBag, Check, Truck, Store, Building2, CheckCircle2, Loader2 } from 'lucide-react';
 import { envioService } from '../../services/envioService';
+import { PROVINCIAS } from '../../services/perfilService';
 import API_BASE_URL from '../../config';
 
 const Checkout = () => {
@@ -38,6 +39,19 @@ const Checkout = () => {
   const [validandoCupon, setValidandoCupon] = useState(false);
   
   const [errors, setErrors] = useState({});
+
+  // Dirección de envío a domicilio. Se completa con la última usada en este
+  // navegador o, si no hay, con la dirección del registro.
+  const [direccionEnvio, setDireccionEnvio] = useState(() => {
+    try {
+      const guardada = JSON.parse(localStorage.getItem('direccion_envio') || 'null');
+      if (guardada) return guardada;
+    } catch { /* dato viejo o dañado: se ignora */ }
+    return { direccion: '', departamento: '', localidad: '', provincia: '', codigo_postal: localStorage.getItem('codigo_postal') || '' };
+  });
+  const [erroresDireccion, setErroresDireccion] = useState({});
+  const [costoEnvioCP, setCostoEnvioCP] = useState(null);
+  const esDelivery = formData.metodo_entrega !== 'retiro';
 
   
   useEffect(() => {
@@ -76,6 +90,11 @@ const Checkout = () => {
         try {
           const perfil = await carritoService.obtenerPerfilUsuario();
           setUserProfile(perfil);
+          setDireccionEnvio(prev => ({
+            ...prev,
+            direccion: prev.direccion || perfil.direccion || '',
+            codigo_postal: prev.codigo_postal || perfil.codigo_postal || '',
+          }));
         } catch (error) {
           console.error('Error al cargar perfil:', error);
         }
@@ -116,6 +135,7 @@ const Checkout = () => {
     if (formData.metodo_entrega === 'retiro' || opcionEnvioSeleccionada === 'retiro_tienda') return 0;
     if (envioGratisDesbloqueado) return 0;
     
+    if (costoEnvioCP !== null) return costoEnvioCP;
     const costoGuardado = localStorage.getItem('costo_envio');
     if (costoGuardado) {
       return parseInt(costoGuardado);
@@ -187,10 +207,44 @@ const Checkout = () => {
     }
   };
 
+  const cambiarDireccion = (e) => {
+    const { name, value } = e.target;
+    setDireccionEnvio(prev => ({ ...prev, [name]: value }));
+    setErroresDireccion(prev => ({ ...prev, [name]: '' }));
+  };
+
+  // Recotiza el envío con el CP de la dirección elegida (puede no ser el del carrito)
+  const cpEnvio = direccionEnvio.codigo_postal.trim();
+  useEffect(() => {
+    if (!esDelivery || cpEnvio.length < 4) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const data = await envioService.cotizarEnvio(cpEnvio, resumen.total_precio || 0);
+        const domicilio = (data?.opciones || []).find(o => o.tipo === 'delivery');
+        if (domicilio) setCostoEnvioCP(domicilio.costo);
+      } catch { /* se mantiene el costo cotizado en el carrito */ }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [cpEnvio, esDelivery, resumen.total_precio]);
+
+  const validarDireccion = () => {
+    const obligatorios = { direccion: 'Ingresá la calle y el número', localidad: 'Ingresá la localidad', provincia: 'Elegí la provincia', codigo_postal: 'Ingresá el código postal' };
+    const faltan = {};
+    Object.entries(obligatorios).forEach(([campo, mensaje]) => {
+      if (!String(direccionEnvio[campo] || '').trim()) faltan[campo] = mensaje;
+    });
+    if (!faltan.codigo_postal && !/^\d{4}$|^[A-Za-z]\d{4}[A-Za-z]{3}$/.test(cpEnvio)) {
+      faltan.codigo_postal = 'Código postal inválido (ej: 3260)';
+    }
+    setErroresDireccion(faltan);
+    return Object.keys(faltan).length === 0;
+  };
+
   const handleNextStep = () => {
- 
-  
+    if (step === 1 && esDelivery && !validarDireccion()) return;
+
     if (step === 1) {
+      if (esDelivery) localStorage.setItem('direccion_envio', JSON.stringify(direccionEnvio));
       setStep(2);
      
       setTimeout(() => {
@@ -266,7 +320,7 @@ const Checkout = () => {
       // El costo de envio y el total los calcula el backend
       const result = await ordenService.crearOrdenUsuario({
         metodo_entrega: metodoEntregaGuardado,
-        direccion: userProfile?.direccion,
+        ...(metodoEntregaGuardado === 'retiro' ? {} : direccionEnvio),
         cupon_codigo: cuponAplicado?.codigo
       });
       if (result.error) {
@@ -422,17 +476,9 @@ const Checkout = () => {
                                   <strong>Email:</strong> {userProfile.email}
                                 </span>
                               </div>
-                              {userProfile.direccion && (
-                                <div className="flex items-center gap-2">
-                                  <MapPin className="h-4 w-4 text-green-600" />
-                                  <span className="text-green-700">
-                                    <strong>Dirección:</strong> {userProfile.direccion}
-                                  </span>
-                                </div>
-                              )}
                             </div>
                             <p className="text-xs text-green-600 mt-2">
-                              Esta información será utilizada para procesar tu orden.
+                              Para cambiar estos datos, entrá a <a href="/mi-cuenta" className="underline">Mi cuenta</a>.
                             </p>
                           </div>
                         ) : (
@@ -442,6 +488,50 @@ const Checkout = () => {
                         )}
                       </div>
                     </>
+                  )}
+
+                  {esDelivery ? (
+                    <div className="border rounded-lg p-4 space-y-3">
+                      <div className="flex items-center gap-2 font-medium" style={{ color: '#283655' }}>
+                        <MapPin className="h-4 w-4" />
+                        Dirección de envío
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2">
+                          <label htmlFor="direccion" className="block text-sm font-medium text-gray-700 mb-1">Calle y número</label>
+                          <Input id="direccion" name="direccion" value={direccionEnvio.direccion} onChange={cambiarDireccion} placeholder="Ej: San Martín 123" maxLength={150} className={erroresDireccion.direccion ? 'border-red-500' : ''} />
+                          {erroresDireccion.direccion && <p className="text-red-600 text-xs mt-1">{erroresDireccion.direccion}</p>}
+                        </div>
+                        <div>
+                          <label htmlFor="departamento" className="block text-sm font-medium text-gray-700 mb-1">Piso / Depto. <span className="text-gray-400 font-normal">(opcional)</span></label>
+                          <Input id="departamento" name="departamento" value={direccionEnvio.departamento} onChange={cambiarDireccion} placeholder="Ej: 2B" maxLength={30} />
+                        </div>
+                        <div>
+                          <label htmlFor="localidad" className="block text-sm font-medium text-gray-700 mb-1">Localidad</label>
+                          <Input id="localidad" name="localidad" value={direccionEnvio.localidad} onChange={cambiarDireccion} placeholder="Ej: Concepción del Uruguay" maxLength={80} className={erroresDireccion.localidad ? 'border-red-500' : ''} />
+                          {erroresDireccion.localidad && <p className="text-red-600 text-xs mt-1">{erroresDireccion.localidad}</p>}
+                        </div>
+                        <div>
+                          <label htmlFor="provincia" className="block text-sm font-medium text-gray-700 mb-1">Provincia</label>
+                          <select id="provincia" name="provincia" value={direccionEnvio.provincia} onChange={cambiarDireccion} className={`w-full h-10 rounded-md border px-3 text-sm bg-white ${erroresDireccion.provincia ? 'border-red-500' : 'border-input'}`}>
+                            <option value="">Elegí una provincia</option>
+                            {PROVINCIAS.map((p) => <option key={p} value={p}>{p}</option>)}
+                          </select>
+                          {erroresDireccion.provincia && <p className="text-red-600 text-xs mt-1">{erroresDireccion.provincia}</p>}
+                        </div>
+                        <div>
+                          <label htmlFor="codigo_postal" className="block text-sm font-medium text-gray-700 mb-1">Código postal</label>
+                          <Input id="codigo_postal" name="codigo_postal" value={direccionEnvio.codigo_postal} onChange={cambiarDireccion} placeholder="Ej: 3260" maxLength={10} className={erroresDireccion.codigo_postal ? 'border-red-500' : ''} />
+                          {erroresDireccion.codigo_postal && <p className="text-red-600 text-xs mt-1">{erroresDireccion.codigo_postal}</p>}
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-500">El costo del envío se calcula con este código postal.</p>
+                    </div>
+                  ) : (
+                    <div className="border rounded-lg p-4 flex items-center gap-2 text-sm text-gray-700">
+                      <Store className="h-4 w-4" />
+                      Elegiste retirar la compra en el local. Para recibirla en tu casa, cambiá la forma de entrega en el carrito.
+                    </div>
                   )}
 
                   <div className="flex justify-end pt-4">
@@ -466,6 +556,15 @@ const Checkout = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
+                  {esDelivery && (
+                    <div className="mb-2 p-3 rounded-lg bg-gray-50 text-sm text-gray-700 flex items-start gap-2">
+                      <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                      <span>
+                        <strong>Envío a:</strong> {direccionEnvio.direccion}
+                        {direccionEnvio.departamento ? `, ${direccionEnvio.departamento}` : ''}, {direccionEnvio.localidad}, {direccionEnvio.provincia} (CP {direccionEnvio.codigo_postal})
+                      </span>
+                    </div>
+                  )}
                   <div className="space-y-4">
                     {items.map((item) => (
                       <div key={item.id} className="flex items-center space-x-4 py-4 border-b">

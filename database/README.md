@@ -14,8 +14,11 @@ Scripts de PostgreSQL de la base `bloque_mundo`. Parten del modelo aprobado en l
 | `06_stored_procedures_funciones.sql` | Funciones y procedimientos almacenados | Sí |
 | `07_pruebas.sql` | Pruebas de restricciones, triggers y procedimientos (usa los datos del 04) | No |
 | `08_catalogo_tienda.sql` | Catálogo real de la tienda: categorías, películas, edades, productos, promociones, cupones y combos | Sí |
+| `09_direccion_envio.sql` | Agrega las columnas de la dirección de envío a una base creada antes de este cambio | Solo en una base que ya existía |
 
 Orden para la tienda: 01, 03, 05, 06, 08 y después `python manage.py migrate` (crea las tablas internas de Django: sesiones, administración y permisos).
+
+Si la base ya estaba creada desde antes de que se agregaran los datos de la dirección de envío, alcanza con ejecutar el 09 sobre ella (no borra datos).
 
 Orden para las pruebas del TP de Base de Datos: 01, 02, 03, 04, 05, 06 y 07.
 
@@ -40,6 +43,10 @@ Los triggers, vistas, funciones y procedimientos no cambiaron.
 | pago | id_pago_mp | VARCHAR(100) | Sí | - | Identificador del pago en Mercado Pago |
 | pago | tipo_pago_mp | VARCHAR(50) | Sí | - | Tipo de pago (tarjeta, dinero en cuenta, etc.) |
 | envio | tipo_entrega | VARCHAR(20) | No | 'delivery' | Envío a domicilio ('delivery') o retiro en el local ('retiro') |
+| envio | departamento | VARCHAR(30) | Sí | - | Piso o departamento de la dirección de envío (opcional) |
+| envio | localidad | VARCHAR(80) | Sí | - | Localidad de la dirección de envío (vacía si se retira en el local) |
+| envio | provincia | VARCHAR(50) | Sí | - | Provincia de la dirección de envío (vacía si se retira en el local) |
+| envio | codigo_postal | VARCHAR(10) | Sí | - | Código postal del envío; con él se calcula el costo (vacío si se retira en el local) |
 | promocion | porcentaje_descuento | INT | No | 0 | Cuánto descuenta la promoción (0 a 100) |
 | promocion | activo | BOOLEAN | No | TRUE | Pausar una promoción sin borrarla |
 

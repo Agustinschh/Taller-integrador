@@ -11,6 +11,7 @@ import Catalogo from "./assets/pages/Catalogo";
 import TodasOfertas from "./assets/pages/TodasOfertas";
 import Combos from "./assets/pages/Combos";
 import HistorialCompras from "./assets/pages/HistorialCompras";
+import MiCuenta from "./assets/pages/MiCuenta";
 import OrdenDetalle from "./assets/pages/OrdenDetalle";
 import EstadoPago from "./assets/pages/EstadoPago"; 
 import AdminDashboard from "./assets/pages/AdminDashboard";
@@ -44,6 +45,7 @@ const Rutas = () => (
     <Route path="/deseados" element={<Deseados />} />
     <Route path="/registro" element={<Registro />} />
     <Route path="/historial-compras" element={<HistorialCompras />} />
+    <Route path="/mi-cuenta" element={<MiCuenta />} />
     <Route path="/orden/:id" element={<OrdenDetalle />} />
     <Route path="/admin/productos" element={<AdminDashboard />} />
     <Route path="/admin-dashboard" element={<AdminDashboard />} />

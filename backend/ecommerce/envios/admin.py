@@ -4,10 +4,10 @@ from .models import Envio, ConfiguracionEnvio
 
 @admin.register(Envio)
 class EnvioAdmin(admin.ModelAdmin):
-    list_display = ('id', 'orden', 'tipo', 'estado', 'costo', 'direccion')
-    list_filter = ('tipo', 'estado')
+    list_display = ('id', 'orden', 'tipo', 'estado', 'costo', 'direccion', 'localidad', 'provincia')
+    list_filter = ('tipo', 'estado', 'provincia')
     list_editable = ('estado',)
-    search_fields = ('orden__id', 'direccion')
+    search_fields = ('orden__id', 'direccion', 'localidad', 'codigo_postal')
 
 
 @admin.register(ConfiguracionEnvio)

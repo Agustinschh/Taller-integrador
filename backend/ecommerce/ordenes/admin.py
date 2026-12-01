@@ -21,8 +21,8 @@ class EnvioInline(admin.StackedInline):
     model = Envio
     extra = 0
     can_delete = False
-    fields = ['tipo', 'direccion', 'costo', 'estado']
-    readonly_fields = ['tipo', 'direccion', 'costo']
+    fields = ['tipo', 'direccion', 'departamento', 'localidad', 'provincia', 'codigo_postal', 'costo', 'estado']
+    readonly_fields = ['tipo', 'direccion', 'departamento', 'localidad', 'provincia', 'codigo_postal', 'costo']
     verbose_name_plural = "Envío"
 
 

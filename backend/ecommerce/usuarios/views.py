@@ -38,11 +38,21 @@ class UsuarioViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
             return UsuarioProfileSerializer
         return UsuarioSerializer
     
-    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
+    @action(detail=False, methods=['get', 'patch'], permission_classes=[IsAuthenticated])
     def perfil(self, request):
-        """Endpoint para obtener el perfil del usuario autenticado"""
+        """
+        GET: datos del usuario autenticado.
+        PATCH: edita sus datos de contacto (nombre, apellido, direccion y
+        codigo postal). El email no se puede cambiar porque es el usuario
+        con el que inicia sesion.
+        """
+        if request.method == 'PATCH':
+            serializer = UsuarioProfileSerializer(request.user, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
         serializer = UsuarioProfileSerializer(request.user)
-        return Response(serializer.data) 
+        return Response(serializer.data)
 
 
 @api_view(['POST'])
