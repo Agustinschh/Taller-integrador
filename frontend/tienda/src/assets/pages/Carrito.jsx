@@ -66,6 +66,9 @@ export default function Carrito() {
   const cambiarDireccion = (campo, valor) => {
     setDireccionEnvio((prev) => ({ ...prev, [campo]: valor }));
     setErroresDireccion((prev) => ({ ...prev, [campo]: undefined }));
+    // Si cambia la dirección, el envío se tiene que volver a calcular
+    setCotizacionEnvio(null);
+    setCotizacionError("");
     if (campo === "codigo_postal") setCodigoPostal(valor);
   };
 
@@ -150,8 +153,11 @@ export default function Carrito() {
     return totalProductos >= montoEnvioGratis && metodoEntrega !== "retiro";
   };
 
+  // El costo del envío a domicilio se muestra recién después de cargar la dirección
+  const envioPendiente = () => metodoEntrega !== "retiro" && !estaEnvioGratis() && !cotizacionEnvio;
+
   const calcularTotal = () => {
-    return (resumen.total_precio || 0) + calcularCostoEnvio();
+    return (resumen.total_precio || 0) + (envioPendiente() ? 0 : calcularCostoEnvio());
   };
 
   const handleUpdateQuantity = async (itemId, newQuantity) => {
@@ -198,6 +204,10 @@ export default function Carrito() {
       setErroresDireccion(errores);
       if (Object.keys(errores).length) {
         setCotizacionError("Completá la dirección de envío para continuar.");
+        return;
+      }
+      if (envioPendiente()) {
+        setCotizacionError("Apretá «Calcular envío» para ver el costo antes de continuar.");
         return;
       }
       guardarDireccion(direccionEnvio);
@@ -832,7 +842,9 @@ export default function Carrito() {
                                 </div>
                               </div>
                               <div className="text-right">
-                                {esGratis ? (
+                                {opcion.tipo === "delivery" && envioPendiente() ? (
+                                  <span className="text-slate-500 text-xs">A calcular</span>
+                                ) : esGratis ? (
                                   <span className="font-bold text-emerald-600 text-xs sm:text-sm">
                                     ¡GRATIS!
                                   </span>
@@ -882,16 +894,18 @@ export default function Carrito() {
                         {metodoEntrega === "delivery" ? "Delivery" : "Retiro"}):
                       </span>
                       <span className="font-medium text-green-600 text-sm sm:text-base">
-                        {calcularCostoEnvio() === 0
-                          ? "Gratis"
-                          : formatPrice(calcularCostoEnvio())}
+                        {envioPendiente()
+                          ? <span className="text-slate-500">A calcular</span>
+                          : calcularCostoEnvio() === 0
+                            ? "Gratis"
+                            : formatPrice(calcularCostoEnvio())}
                       </span>
                     </div>
 
                     <hr className="my-4" />
 
                     <div className="flex justify-between text-base sm:text-lg font-bold">
-                      <span style={{ color: "#283655" }}>Total:</span>
+                      <span style={{ color: "#283655" }}>{envioPendiente() ? "Total sin envío:" : "Total:"}</span>
                       <span style={{ color: "#283655" }}>
                         {formatPrice(calcularTotal())}
                       </span>
@@ -909,7 +923,7 @@ export default function Carrito() {
                   </Button>
 
                   <div className="text-xs text-gray-500 text-center mt-4 space-y-1">
-                    <p>• Delivery disponible Lunes a Viernes ($3.500)</p>
+                    <p>• Delivery de lunes a viernes (costo según el código postal)</p>
                     <p>• Retiro en tienda Lunes a Sábado (Gratis)</p>
                     <p>• Los precios incluyen IVA</p>
                     <p>• Tiempo de entrega: 2-5 días hábiles</p>
