@@ -233,6 +233,8 @@ export function Header({ onSearchResults }) {
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+    // La dirección de envío cargada es de este cliente: no queda para el próximo
+    ['direccion_envio', 'codigo_postal', 'costo_envio'].forEach((k) => localStorage.removeItem(k));
     setUserName('');
     navigate('/login');
   };

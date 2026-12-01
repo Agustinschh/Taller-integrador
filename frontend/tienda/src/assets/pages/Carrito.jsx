@@ -23,7 +23,6 @@ import { Input } from "../components/ui/input";
 import { useCarrito } from "../../context/CarritoContext";
 import ConfirmModal from "../components/ConfirmModal";
 import { envioService } from "../../services/envioService";
-import { carritoService } from "../../services/carritoService";
 import FormularioDireccion from "../components/FormularioDireccion";
 import { DIRECCION_VACIA, leerDireccion, guardarDireccion, validarDireccion } from "../../services/direccionEnvio";
 
@@ -48,7 +47,7 @@ export default function Carrito() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   
   // Estados para Correo Argentino
-  const [codigoPostal, setCodigoPostal] = useState(() => localStorage.getItem("codigo_postal") || "");
+  const [codigoPostal, setCodigoPostal] = useState(() => leerDireccion()?.codigo_postal || "");
   const [cotizacionEnvio, setCotizacionEnvio] = useState(null);
   const [cotizandoEnvio, setCotizandoEnvio] = useState(false);
   const [cotizacionError, setCotizacionError] = useState("");
@@ -60,9 +59,8 @@ export default function Carrito() {
   const [metodoEntrega, setMetodoEntrega] = useState(() => localStorage.getItem("metodo_entrega") || "delivery");
 
   // Dirección de envío completa: con su código postal se cotiza el envío
-  const [direccionEnvio, setDireccionEnvio] = useState(
-    () => leerDireccion() || { ...DIRECCION_VACIA, codigo_postal: localStorage.getItem("codigo_postal") || "" }
-  );
+  // Arranca vacía; solo se recuerda la que el cliente ya cargó en esta sesión
+  const [direccionEnvio, setDireccionEnvio] = useState(() => leerDireccion() || DIRECCION_VACIA);
   const [erroresDireccion, setErroresDireccion] = useState({});
 
   const cambiarDireccion = (campo, valor) => {
@@ -79,22 +77,11 @@ export default function Carrito() {
     cotizar(direccionEnvio.codigo_postal);
   };
 
-  // Si no hay una dirección guardada, se completa con la del registro
-  useEffect(() => {
-    if (leerDireccion() || !localStorage.getItem("access_token")) return;
-    carritoService.obtenerPerfilUsuario()
-      .then((perfil) => setDireccionEnvio((prev) => ({
-        ...prev,
-        direccion: prev.direccion || perfil.direccion || "",
-        codigo_postal: prev.codigo_postal || perfil.codigo_postal || "",
-      })))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     cargarCarrito();
-    // Si ya teníamos un código postal guardado, cotizar automáticamente
-    const cpGuardado = localStorage.getItem("codigo_postal");
+    // Si el cliente ya cargó su dirección, se vuelve a cotizar con ese CP
+    const cpGuardado = leerDireccion()?.codigo_postal;
     if (cpGuardado) {
       cotizar(cpGuardado);
     }

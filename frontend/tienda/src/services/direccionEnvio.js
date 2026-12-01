@@ -1,5 +1,6 @@
 // Dirección de envío a domicilio: se carga en el carrito (donde se cotiza el
-// envío con su código postal) y se confirma en el checkout.
+// envío con su código postal) y se confirma en el checkout. Se guarda en
+// el navegador hasta que el cliente cierra sesión.
 
 export const PROVINCIAS = [
   'Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut',
