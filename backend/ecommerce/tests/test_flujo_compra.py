@@ -331,6 +331,89 @@ class CompraTests(BaseBloqueMundo):
         self.assertEqual(Orden.objects.get(id=orden_id).estado, 'pendiente')
 
 
+class CompraSinPagarTests(BaseBloqueMundo):
+    """Una compra que no se paga no deja el stock trabado."""
+
+    def setUp(self):
+        super().setUp()
+        self.login()
+        self.agregar(self.halcon, 2)
+        self.orden_id = self.comprar().data['orden_id']
+        self.halcon.refresh_from_db()
+        self.assertEqual(self.halcon.stock, 3)
+
+    def envejecer(self, minutos=31):
+        Orden.objects.filter(id=self.orden_id).update(fecha=timezone.now() - timedelta(minutes=minutos))
+
+    def carrito(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT lc.id_producto, lc.cantidad FROM linea_carrito lc JOIN carrito c USING (id_carrito) WHERE c.id_usuario = %s",
+                [self.cliente.id],
+            )
+            return cursor.fetchall()
+
+    def test_compra_vencida_devuelve_stock_y_carrito(self):
+        from ordenes.services import cancelar_pendientes_vencidas
+        self.envejecer()
+        self.assertEqual(cancelar_pendientes_vencidas(), 1)
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'cancelado')
+        self.halcon.refresh_from_db()
+        self.assertEqual(self.halcon.stock, 5)
+        self.assertEqual(self.carrito(), [(self.halcon.id, 2)])
+        self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('200000'))
+
+    def test_compra_dentro_del_plazo_sigue_pendiente(self):
+        from ordenes.services import cancelar_pendientes_vencidas
+        self.envejecer(10)
+        self.assertEqual(cancelar_pendientes_vencidas(), 0)
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pendiente')
+
+    def test_compra_vencida_pero_pagada_no_se_cancela(self):
+        from ordenes.services import cancelar_pendientes_vencidas
+        from pagos.views import referencia_externa
+        self.envejecer()
+        orden = Orden.objects.get(id=self.orden_id)
+        self.buscar_pago.return_value = {'id': 555, 'status': 'approved', 'payment_type_id': 'account_money',
+                                         'external_reference': referencia_externa(orden),
+                                         'transaction_amount': float(orden.total)}
+        cancelar_pendientes_vencidas()
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'pagado')
+
+    def test_se_revisa_sola_mientras_se_usa_la_tienda(self):
+        from django.core.cache import cache
+        cache.delete('revision_compras_vencidas')
+        self.envejecer()
+        self.client.get('/api/productos/')
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'cancelado')
+
+    def test_el_cliente_cancela_la_compra_sin_pagar(self):
+        r = self.client.post('/api/ordenes/ordenes/cancelar_orden_pendiente/', {'orden_id': self.orden_id}, format='json')
+        self.assertEqual(r.data['estado'], 'cancelado')
+        self.halcon.refresh_from_db()
+        self.assertEqual(self.halcon.stock, 5)
+        self.assertEqual(self.carrito(), [(self.halcon.id, 2)])
+
+    def test_volver_atras_y_confirmar_de_nuevo_rearma_la_compra(self):
+        # El carrito quedo vacio al crear la compra; al confirmar otra vez se rearma
+        r = self.comprar(codigo_postal='1425', provincia='Ciudad Autónoma de Buenos Aires', localidad='Palermo')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(Orden.objects.get(id=self.orden_id).estado, 'cancelado')
+        self.assertEqual(Envio.objects.get(orden_id=r.data['orden_id']).codigo_postal, '1425')
+        self.halcon.refresh_from_db()
+        self.assertEqual(self.halcon.stock, 3)
+
+    def test_el_link_de_pago_vence_con_la_compra(self):
+        respuesta = {'status': 201, 'response': {'id': 'pref-1', 'init_point': 'https://mp/x'}}
+        with patch('pagos.views.mercadopago.SDK') as sdk:
+            sdk.return_value.preference.return_value.create.return_value = respuesta
+            self.client.post('/api/pagos/pagos/crear-preferencia/', {'orden_id': self.orden_id}, format='json')
+            datos = sdk.return_value.preference.return_value.create.call_args[0][0]
+        self.assertTrue(datos['expires'])
+        orden = Orden.objects.get(id=self.orden_id)
+        self.assertEqual(datos['expiration_date_to'][:16], (orden.fecha + timedelta(minutes=30)).strftime('%Y-%m-%dT%H:%M'))
+
+
 class PagoTests(BaseBloqueMundo):
     def setUp(self):
         super().setUp()

@@ -78,7 +78,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'ordenes.middleware.CancelarComprasVencidasMiddleware',
 ]
+
+# Una compra sin pagar se cancela sola pasado este tiempo: vuelven el stock
+# y los productos al carrito. El link de pago de Mercado Pago vence igual.
+MINUTOS_PARA_PAGAR = config('MINUTOS_PARA_PAGAR', default=30, cast=int)
 
 # En produccion (DEBUG=False) WhiteNoise sirve los archivos estaticos
 # generados con collectstatic. En desarrollo los sirve runserver.

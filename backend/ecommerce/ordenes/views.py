@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import connection, models, transaction
 from django.http import HttpResponse
 from rest_framework import viewsets, permissions, status
@@ -9,7 +10,7 @@ from rest_framework.response import Response
 from .models import Orden
 from .serializers import OrdenSerializer, obtener_lineas_compra
 from .services import (
-    ESTADOS_CON_COMPROBANTE, cambiar_estado_admin, cancelar_orden, comprobante_html,
+    ESTADOS_CON_COMPROBANTE, cambiar_estado_admin, cancelar_orden, comprobante_html, confirmar_pago,
     enviar_comprobante as enviar_comprobante_email,
 )
 from carrito.models import Carrito
@@ -147,8 +148,14 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
         orden = Orden.objects.filter(id=orden_id, usuario=request.user, estado='pendiente').first()
         if not orden:
             return Response({'error': 'Orden no encontrada o ya procesada'}, status=status.HTTP_404_NOT_FOUND)
-        cancelar_orden(orden)
-        return Response({'message': 'Orden cancelada exitosamente', 'orden_id': orden.id})
+        # Si el cliente llego a pagar, la compra se confirma en vez de cancelarse
+        from pagos.views import buscar_pago_aprobado
+        pago = buscar_pago_aprobado(orden)
+        if pago:
+            confirmar_pago(orden, pago.get('id'), pago.get('payment_type_id'))
+            return Response({'message': 'La compra ya estaba pagada', 'orden_id': orden.id, 'estado': 'pagado'})
+        cancelar_orden(orden, devolver_al_carrito=True)
+        return Response({'message': 'Compra cancelada: los productos volvieron a tu carrito', 'orden_id': orden.id, 'estado': 'cancelado'})
 
     @action(detail=False, methods=['post'])
     def crear_orden_usuario(self, request):
@@ -160,6 +167,13 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
         Despues se aplica el envio gratis o el retiro en el local.
         """
         carrito = Carrito.objects.filter(usuario=request.user).first()
+        if not carrito or carrito.total <= 0:
+            # El cliente volvio atras desde el pago: su compra pendiente vuelve
+            # al carrito y se arma de nuevo (por ejemplo, con otra direccion)
+            pendiente = Orden.objects.filter(usuario=request.user, estado='pendiente').order_by('-id').first()
+            if pendiente:
+                cancelar_orden(pendiente, devolver_al_carrito=True)
+                carrito = Carrito.objects.filter(usuario=request.user).first()
         if not carrito or carrito.total <= 0:
             return Response({'error': 'El carrito está vacío'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -228,6 +242,7 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
             'costo_envio': float(envio.costo),
             'descuento_cupon': float(orden.descuento),
             'envio_gratis_desbloqueado': envio_gratis,
+            'minutos_para_pagar': settings.MINUTOS_PARA_PAGAR,
             'message': 'Orden creada exitosamente',
         }, status=status.HTTP_201_CREATED)
 
