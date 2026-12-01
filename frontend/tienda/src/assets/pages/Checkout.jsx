@@ -767,7 +767,7 @@ const Checkout = () => {
                 </div>
 
                 <div className="text-xs text-gray-500 space-y-1">
-                  <p>• Delivery disponible Lunes a Viernes ($3.500)</p>
+                  <p>• Delivery de lunes a viernes (costo según el código postal)</p>
                   <p>• Retiro en tienda Lunes a Sábado (Gratis)</p>
                   <p>• Los precios incluyen IVA</p>
                   <p>• Tiempo de entrega: 2-5 días hábiles</p>
