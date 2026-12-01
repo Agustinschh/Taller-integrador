@@ -3,21 +3,24 @@ Cambios de estado de una compra que se usan desde varias vistas
 (ordenes, pagos y el panel de administracion).
 """
 import logging
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import connection, transaction
 from django.template.loader import render_to_string
 
 logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
-def cancelar_orden(orden):
+def cancelar_orden(orden, devolver_al_carrito=False):
     """
     Cancela una compra pendiente. Al pasar el pago a CANCELADO, el
     trigger 3 (trg_reponer_stock_por_cancelacion) devuelve el stock.
-    El cupon usado vuelve a quedar disponible.
+    El cupon usado vuelve a quedar disponible. Si devolver_al_carrito es
+    True, los productos vuelven al carrito del cliente para que pueda
+    reintentar la compra.
     """
     from pagos.models import Pago
 
@@ -32,6 +35,62 @@ def cancelar_orden(orden):
     if orden.cupon and orden.cupon.usado:
         orden.cupon.usado = False
         orden.cupon.save(update_fields=['usado'])
+
+    if devolver_al_carrito:
+        devolver_productos_al_carrito(orden)
+
+
+def devolver_productos_al_carrito(orden):
+    """
+    Vuelve a poner en el carrito los productos de una compra cancelada, al
+    precio que tenian en la compra. El trigger 5 recalcula el total del
+    carrito; si algo se quedo sin stock, el carrito lo avisa al abrirlo.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO carrito (id_usuario, total) VALUES (%s, 0) ON CONFLICT (id_usuario) DO NOTHING",
+            [orden.usuario_id],
+        )
+        cursor.execute(
+            """
+            INSERT INTO linea_carrito (id_carrito, id_producto, cantidad, subtotal)
+            SELECT c.id_carrito, lc.id_producto, lc.cantidad, lc.subtotal
+            FROM linea_compra lc JOIN carrito c ON c.id_usuario = %s
+            WHERE lc.id_compra = %s
+            ON CONFLICT (id_carrito, id_producto)
+            DO UPDATE SET cantidad = linea_carrito.cantidad + EXCLUDED.cantidad,
+                          subtotal = linea_carrito.subtotal + EXCLUDED.subtotal
+            """,
+            [orden.usuario_id, orden.id],
+        )
+
+
+def vencimiento(orden):
+    """Fecha y hora en que vence una compra pendiente sin pagar."""
+    return orden.fecha + timedelta(minutes=settings.MINUTOS_PARA_PAGAR)
+
+
+def cancelar_pendientes_vencidas():
+    """
+    Cancela las compras que siguen pendientes despues del tiempo para pagar
+    (MINUTOS_PARA_PAGAR): vuelve el stock y los productos al carrito. Antes
+    se consulta a Mercado Pago para no cancelar una compra que si se pago.
+    Devuelve la cantidad de compras canceladas.
+    """
+    from .models import Orden
+    from pagos.views import buscar_pago_aprobado
+
+    limite = datetime.now() - timedelta(minutes=settings.MINUTOS_PARA_PAGAR)
+    canceladas = 0
+    for orden in Orden.objects.filter(estado='pendiente', fecha__lt=limite).select_related('cupon'):
+        pago = buscar_pago_aprobado(orden)
+        with transaction.atomic():
+            if pago:
+                confirmar_pago(orden, pago.get('id'), pago.get('payment_type_id'))
+            else:
+                cancelar_orden(orden, devolver_al_carrito=True)
+                canceladas += 1
+    return canceladas
 
 
 def confirmar_pago(orden, payment_id=None, payment_type=None):

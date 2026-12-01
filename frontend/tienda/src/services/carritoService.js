@@ -309,6 +309,21 @@ export const ordenService = {
     } catch (error) {
       throw error;
     }
+  },
+
+  // Cancela una compra sin pagar: vuelven el stock y los productos al carrito
+  cancelarCompraPendiente: async (ordenId) => {
+    const makeRequest = async () => {
+      const config = await getFetchConfig(true);
+      return await fetch(`${API_URL}/ordenes/ordenes/cancelar_orden_pendiente/`, {
+        method: 'POST',
+        ...config,
+        body: JSON.stringify({ orden_id: ordenId }),
+      });
+    };
+    const response = await makeRequest();
+    const handledResponse = await handleResponse(response, makeRequest, true);
+    return await handledResponse.json();
   }
 };
 

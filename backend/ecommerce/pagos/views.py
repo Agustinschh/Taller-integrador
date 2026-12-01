@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from ordenes.models import Orden
 from ordenes.serializers import obtener_lineas_compra
-from ordenes.services import cancelar_orden, confirmar_pago
+from ordenes.services import cancelar_orden, confirmar_pago, vencimiento
 from .models import Pago
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def aplicar_estado_pago(orden, payment):
     if estado_mp == 'approved':
         confirmar_pago(orden, payment.get('id'), payment.get('payment_type_id'))
     elif estado_mp in ('rejected', 'cancelled') and orden.estado == 'pendiente':
-        cancelar_orden(orden)
+        cancelar_orden(orden, devolver_al_carrito=True)
     orden.refresh_from_db()
     return estado_mp
 
@@ -157,6 +157,10 @@ class PagoViewSet(viewsets.GenericViewSet):
             "back_urls": back_urls,
             "external_reference": referencia_externa(orden),
             "statement_descriptor": "BLOQUE MUNDO",
+            # El link de pago vence junto con la compra (hora de Argentina)
+            "expires": True,
+            "expiration_date_from": orden.fecha.strftime('%Y-%m-%dT%H:%M:%S.000-03:00'),
+            "expiration_date_to": vencimiento(orden).strftime('%Y-%m-%dT%H:%M:%S.000-03:00'),
         }
 
         # Mercado Pago solo acepta auto_return y notificaciones con URLs publicas HTTPS

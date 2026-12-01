@@ -20,6 +20,9 @@ const Checkout = () => {
   const [ordenCreada, setOrdenCreada] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [redirigiendoMP, setRedirigiendoMP] = useState(false);
+  // El cliente cerró la ventana de Mercado Pago sin terminar de pagar
+  const [ventanaCerrada, setVentanaCerrada] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
   // Ventana emergente de Mercado Pago (se cierra sola cuando se aprueba el pago)
   const ventanaMP = useRef(null);
   
@@ -246,6 +249,7 @@ const Checkout = () => {
       return;
     }
     setRedirigiendoMP(true);
+    setVentanaCerrada(false);
     ventanaMP.current = abrirVentanaMP(initPoint);
     if (!ventanaMP.current) {
       // Si el navegador bloquea la ventana emergente, se paga en esta misma pestaña
@@ -270,12 +274,36 @@ const Checkout = () => {
             state: { estadoVerificado: aprobado ? 'exitoso' : 'rechazado' },
           });
         }
+        else if (ventanaMP.current && ventanaMP.current.closed) {
+          setVentanaCerrada(true);
+        }
       } catch (e) {
         console.warn('No se pudo verificar el pago todavía', e);
       }
     }, 4000);
     return () => clearInterval(intervalo);
   }, [redirigiendoMP, ordenCreada?.id, navigate]);
+
+  const volverAAbrirMP = () => {
+    setVentanaCerrada(false);
+    ventanaMP.current = abrirVentanaMP(ordenCreada.init_point || ordenCreada.sandbox_init_point);
+  };
+
+  const cancelarCompra = async () => {
+    setCancelando(true);
+    try {
+      const r = await ordenService.cancelarCompraPendiente(ordenCreada.id);
+      if (r.estado === 'pagado') {
+        navigate(`/pago/exitoso?external_reference=${ordenCreada.id}`, { state: { estadoVerificado: 'exitoso' } });
+        return;
+      }
+      // Los productos volvieron al carrito: se recarga para mostrarlos
+      window.location.href = '/carrito';
+    } catch (error) {
+      setErrors({ general: error.message || 'No se pudo cancelar la compra' });
+      setCancelando(false);
+    }
+  };
 
   const handleFinalizarCompra = async () => {
     if (processing || (ordenCreada && ordenCreada.mercadopago_ready)) return;
@@ -553,29 +581,47 @@ const Checkout = () => {
                           <p className="text-xs text-blue-700">
                             Se abre la pasarela segura de Mercado Pago en una ventana para pagar con tarjeta, débito o dinero en cuenta.
                           </p>
+                          <p className="text-xs text-blue-700 mt-1">
+                            Tenés {ordenCreada.minutos_para_pagar || 30} minutos para pagar; después la compra se cancela y los productos vuelven a tu carrito.
+                          </p>
                         </div>
 
-                        <Button
-                          onClick={irAMercadoPago}
-                          disabled={redirigiendoMP}
-                          className="w-full py-4 text-base font-bold text-white shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2"
-                          style={{ backgroundColor: '#009ee3' }}
-                        >
-                          <CreditCard className="h-5 w-5" />
-                          {redirigiendoMP ? 'Esperando la confirmación del pago...' : 'Pagar con Mercado Pago'}
-                        </Button>
+                        {!ventanaCerrada && (
+                          <Button
+                            onClick={irAMercadoPago}
+                            disabled={redirigiendoMP}
+                            className="w-full py-4 text-base font-bold text-white shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2"
+                            style={{ backgroundColor: '#009ee3' }}
+                          >
+                            <CreditCard className="h-5 w-5" />
+                            {redirigiendoMP ? 'Esperando la confirmación del pago...' : 'Pagar con Mercado Pago'}
+                          </Button>
+                        )}
 
-                        {redirigiendoMP && (
+                        {redirigiendoMP && !ventanaCerrada && (
                           <div className="text-center text-sm text-gray-600 space-y-2">
                             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto"></div>
                             <p>Completá el pago en la ventana de Mercado Pago. Cuando se apruebe, se cierra sola y volvés a la tienda.</p>
-                            <button
-                              type="button"
-                              onClick={() => { ventanaMP.current = abrirVentanaMP(ordenCreada.init_point || ordenCreada.sandbox_init_point); }}
-                              className="text-blue-700 underline"
-                            >
+                            <button type="button" onClick={volverAAbrirMP} className="text-blue-700 underline">
                               Volver a abrir Mercado Pago
                             </button>
+                          </div>
+                        )}
+
+                        {ventanaCerrada && (
+                          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-center space-y-3">
+                            <p className="text-sm font-semibold text-amber-900">Cerraste Mercado Pago sin terminar el pago</p>
+                            <p className="text-xs text-amber-800">
+                              Tus productos quedan reservados por {ordenCreada.minutos_para_pagar || 30} minutos. Si no pagás, la compra se cancela sola y vuelven a tu carrito.
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                              <Button onClick={volverAAbrirMP} className="text-white" style={{ backgroundColor: '#009ee3' }}>
+                                Volver a abrir Mercado Pago
+                              </Button>
+                              <Button variant="outline" onClick={cancelarCompra} disabled={cancelando}>
+                                {cancelando ? 'Cancelando...' : 'Cancelar compra'}
+                              </Button>
+                            </div>
                           </div>
                         )}
                         
