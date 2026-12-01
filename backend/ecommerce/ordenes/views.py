@@ -16,6 +16,45 @@ from carrito.models import Carrito
 from pagos.models import Pago
 from envios.models import Envio, ConfiguracionEnvio
 
+
+PROVINCIAS = [
+    'Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut',
+    'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja',
+    'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis',
+    'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán',
+]
+
+
+def leer_direccion_envio(data):
+    """
+    Lee la direccion de envio a domicilio del pedido. Devuelve los datos
+    limpios y la lista de campos obligatorios que faltan.
+    """
+    def texto(campo, largo):
+        return str(data.get(campo) or '').strip()[:largo]
+
+    datos = {
+        'direccion': texto('direccion', 150),
+        'departamento': texto('departamento', 30) or None,
+        'localidad': texto('localidad', 80),
+        'provincia': texto('provincia', 50),
+        'codigo_postal': texto('codigo_postal', 10),
+    }
+    faltantes = [nombre for campo, nombre in [
+        ('direccion', 'calle y número'), ('localidad', 'localidad'),
+        ('provincia', 'provincia'), ('codigo_postal', 'código postal'),
+    ] if not datos[campo]]
+    if datos['provincia'] and datos['provincia'] not in PROVINCIAS:
+        faltantes.append('provincia válida')
+    return datos, faltantes
+
+
+def costo_envio_por_cp(codigo_postal):
+    """Costo del envio a domicilio segun la funcion calcular_costo_envio de la base."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT calcular_costo_envio(%s)", [codigo_postal])
+        return Decimal(cursor.fetchone()[0])
+
 ESTADOS_VENDIDOS = ('pagado', 'procesando', 'enviado', 'entregado')
 
 
@@ -128,13 +167,17 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
         if metodo_entrega not in ['delivery', 'retiro']:
             metodo_entrega = 'delivery'
 
+        datos_envio = {}
         if metodo_entrega == 'retiro':
             direccion_envio = 'Retiro en el local'
         else:
-            direccion_envio = (request.data.get('direccion') or request.user.direccion or '').strip()
-            if not direccion_envio:
-                return Response({'error': 'Ingresá una dirección de envío'}, status=status.HTTP_400_BAD_REQUEST)
-        direccion_envio = direccion_envio[:150]
+            datos_envio, faltantes = leer_direccion_envio(request.data)
+            if faltantes:
+                return Response(
+                    {'error': f'Completá la dirección de envío: {", ".join(faltantes)}.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            direccion_envio = datos_envio.pop('direccion')
 
         cupon_codigo = (request.data.get('cupon_codigo') or '').upper().strip() or None
 
@@ -155,6 +198,17 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
                 envio_gratis = orden.subtotal >= ConfiguracionEnvio.monto_gratis()
 
                 envio.tipo = metodo_entrega
+                if metodo_entrega == 'delivery':
+                    for campo, valor in datos_envio.items():
+                        setattr(envio, campo, valor)
+                    # pr_concretar_compra cotiza con el CP del registro; el envio
+                    # se cobra segun el CP de la direccion que eligio el cliente
+                    costo_cp = costo_envio_por_cp(envio.codigo_postal)
+                    if costo_cp != envio.costo:
+                        orden.total = orden.total - envio.costo + costo_cp
+                        envio.costo = costo_cp
+                        orden.save(update_fields=['total'])
+                        Pago.objects.filter(orden=orden).update(monto=orden.total)
                 if metodo_entrega == 'retiro' or envio_gratis:
                     orden.total = max(Decimal('0.01'), orden.total - envio.costo)
                     envio.costo = Decimal('0')

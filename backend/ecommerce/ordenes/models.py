@@ -80,7 +80,7 @@ class Orden(models.Model):
     @property
     def direccion_envio(self):
         envio = self._envio()
-        return envio.direccion if envio else self.usuario.direccion
+        return envio.direccion_completa if envio else self.usuario.direccion
 
     @property
     def email_contacto(self):

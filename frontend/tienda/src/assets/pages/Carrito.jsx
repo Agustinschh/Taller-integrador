@@ -23,6 +23,8 @@ import { Input } from "../components/ui/input";
 import { useCarrito } from "../../context/CarritoContext";
 import ConfirmModal from "../components/ConfirmModal";
 import { envioService } from "../../services/envioService";
+import FormularioDireccion from "../components/FormularioDireccion";
+import { DIRECCION_VACIA, leerDireccion, guardarDireccion, validarDireccion } from "../../services/direccionEnvio";
 
 export default function Carrito() {
   const navigate = useNavigate();
@@ -45,7 +47,7 @@ export default function Carrito() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   
   // Estados para Correo Argentino
-  const [codigoPostal, setCodigoPostal] = useState(() => localStorage.getItem("codigo_postal") || "");
+  const [codigoPostal, setCodigoPostal] = useState(() => leerDireccion()?.codigo_postal || "");
   const [cotizacionEnvio, setCotizacionEnvio] = useState(null);
   const [cotizandoEnvio, setCotizandoEnvio] = useState(false);
   const [cotizacionError, setCotizacionError] = useState("");
@@ -56,10 +58,30 @@ export default function Carrito() {
   });
   const [metodoEntrega, setMetodoEntrega] = useState(() => localStorage.getItem("metodo_entrega") || "delivery");
 
+  // Dirección de envío completa: con su código postal se cotiza el envío
+  // Arranca vacía; solo se recuerda la que el cliente ya cargó en esta sesión
+  const [direccionEnvio, setDireccionEnvio] = useState(() => leerDireccion() || DIRECCION_VACIA);
+  const [erroresDireccion, setErroresDireccion] = useState({});
+
+  const cambiarDireccion = (campo, valor) => {
+    setDireccionEnvio((prev) => ({ ...prev, [campo]: valor }));
+    setErroresDireccion((prev) => ({ ...prev, [campo]: undefined }));
+    if (campo === "codigo_postal") setCodigoPostal(valor);
+  };
+
+  const calcularEnvioDireccion = () => {
+    const errores = validarDireccion(direccionEnvio);
+    setErroresDireccion(errores);
+    if (Object.keys(errores).length) return;
+    guardarDireccion(direccionEnvio);
+    cotizar(direccionEnvio.codigo_postal);
+  };
+
+
   useEffect(() => {
     cargarCarrito();
-    // Si ya teníamos un código postal guardado, cotizar automáticamente
-    const cpGuardado = localStorage.getItem("codigo_postal");
+    // Si el cliente ya cargó su dirección, se vuelve a cotizar con ese CP
+    const cpGuardado = leerDireccion()?.codigo_postal;
     if (cpGuardado) {
       cotizar(cpGuardado);
     }
@@ -171,6 +193,15 @@ export default function Carrito() {
 
   const handleCheckout = () => {
     if (items.length === 0) return;
+    if (metodoEntrega === "delivery") {
+      const errores = validarDireccion(direccionEnvio);
+      setErroresDireccion(errores);
+      if (Object.keys(errores).length) {
+        setCotizacionError("Completá la dirección de envío para continuar.");
+        return;
+      }
+      guardarDireccion(direccionEnvio);
+    }
     localStorage.setItem("metodo_entrega", metodoEntrega);
     localStorage.setItem("costo_envio", calcularCostoEnvio().toString());
     window.location.href = "/checkout";
@@ -710,53 +741,41 @@ export default function Carrito() {
                       </h4>
                     </div>
 
-                    {/* Widget Cotizador por Código Postal */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Ingresá tu Código Postal para calcular el envío:
-                      </label>
-                      <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <MapPin className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                          <Input
-                            type="text"
-                            placeholder="Ej: 1425, 5000"
-                            value={codigoPostal}
-                            onChange={(e) => setCodigoPostal(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") cotizar();
-                            }}
-                            className="pl-8 h-9 text-sm bg-white rounded-lg"
-                          />
-                        </div>
+                    {/* Dirección de envío: con el código postal se calcula el costo */}
+                    {metodoEntrega !== "retiro" && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4">
+                        <p className="text-xs font-semibold text-slate-700 mb-2 text-left">
+                          Ingresá tu dirección para calcular el envío:
+                        </p>
+                        <FormularioDireccion
+                          direccion={direccionEnvio}
+                          errores={erroresDireccion}
+                          onCambiar={cambiarDireccion}
+                        />
                         <Button
                           type="button"
                           size="sm"
-                          onClick={() => cotizar()}
+                          onClick={calcularEnvioDireccion}
                           disabled={cotizandoEnvio}
-                          className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-3 h-9 rounded-lg flex items-center gap-1.5"
+                          className="w-full mt-3 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm h-9 rounded-lg flex items-center justify-center gap-1.5"
                         >
-                          {cotizandoEnvio ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            "Calcular"
-                          )}
+                          {cotizandoEnvio ? <Loader2 className="h-4 w-4 animate-spin" /> : "Calcular envío"}
                         </Button>
+
+                        {cotizacionError && (
+                          <p className="text-xs text-red-600 mt-2 font-medium">
+                            {cotizacionError}
+                          </p>
+                        )}
+
+                        {cotizacionEnvio && !cotizacionError && (
+                          <p className="text-xs text-emerald-700 font-medium mt-2 flex items-center gap-1">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Tarifas para {cotizacionEnvio.region}
+                          </p>
+                        )}
                       </div>
-
-                      {cotizacionError && (
-                        <p className="text-xs text-red-600 mt-2 font-medium">
-                          {cotizacionError}
-                        </p>
-                      )}
-
-                      {cotizacionEnvio && (
-                        <p className="text-xs text-emerald-700 font-medium mt-2 flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Tarifas para {cotizacionEnvio.region}
-                        </p>
-                      )}
-                    </div>
+                    )}
 
                     {/* Opciones de Envío */}
                     <div className="space-y-2.5">

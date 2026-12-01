@@ -22,6 +22,16 @@ class UsuarioProfileSerializer(serializers.ModelSerializer):
             'direccion', 'codigo_postal', 'is_staff', 'is_superuser',
         ]
         read_only_fields = ['id', 'username', 'email', 'is_staff', 'is_superuser']
+        # Los datos de contacto se pueden editar pero no dejar vacios
+        extra_kwargs = {
+            'first_name': {'allow_blank': False},
+            'last_name': {'allow_blank': False},
+            'direccion': {'allow_blank': False},
+            'codigo_postal': {'allow_blank': False},
+        }
+
+    def validate(self, attrs):
+        return {k: v.strip() if isinstance(v, str) else v for k, v in attrs.items()}
 
 
 class RegistroUsuarioSerializer(serializers.ModelSerializer):

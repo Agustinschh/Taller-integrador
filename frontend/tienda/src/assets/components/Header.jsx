@@ -233,6 +233,8 @@ export function Header({ onSearchResults }) {
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+    // La dirección de envío cargada es de este cliente: no queda para el próximo
+    ['direccion_envio', 'codigo_postal', 'costo_envio'].forEach((k) => localStorage.removeItem(k));
     setUserName('');
     navigate('/login');
   };
@@ -434,6 +436,14 @@ export function Header({ onSearchResults }) {
                         variant="ghost" 
                         className="w-full text-left px-4 py-2 hover:bg-gray-100" 
                         style={{ color: '#000000ff' }}
+                        onClick={() => { setIsSubMenuOpen(false); navigate('/mi-cuenta'); }}
+                      >
+                        Mi Cuenta
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100" 
+                        style={{ color: '#000000ff' }}
                         onClick={() => { setIsSubMenuOpen(false); navigate('/historial-compras'); }}
                       >
                         Historial de Compras
@@ -552,15 +562,45 @@ export function Header({ onSearchResults }) {
                 ⚙️ Panel Admin
               </Button>
             )}
-            <Button
-              variant="ghost"
-              className="justify-start"
-              style={{ color: '#000000ff' }}
-              onClick={() => { setIsMenuOpen(false); navigate('/login'); }}
-            >
-              <User className="h-4 w-4 mr-2" />
-              Mi Cuenta
-            </Button>
+            {userName ? (
+              <>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  style={{ color: '#000000ff' }}
+                  onClick={() => { setIsMenuOpen(false); navigate('/mi-cuenta'); }}
+                >
+                  <User className="h-4 w-4 mr-2" />
+                  Mi Cuenta
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  style={{ color: '#000000ff' }}
+                  onClick={() => { setIsMenuOpen(false); navigate('/historial-compras'); }}
+                >
+                  Historial de Compras
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="justify-start"
+                  style={{ color: '#000000ff' }}
+                  onClick={() => { setIsMenuOpen(false); handleLogout(); }}
+                >
+                  Cerrar Sesión
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="ghost"
+                className="justify-start"
+                style={{ color: '#000000ff' }}
+                onClick={() => { setIsMenuOpen(false); navigate('/login'); }}
+              >
+                <User className="h-4 w-4 mr-2" />
+                Iniciar Sesión
+              </Button>
+            )}
             <MenuMovil onNavegar={(path) => { setIsMenuOpen(false); navigate(path); }} />
           </div>
         </nav>

@@ -169,6 +169,12 @@ CREATE TABLE envio (
     envio_estado      envio_estado_enum NOT NULL DEFAULT 'PREPARACION',
     -- Agregado para el ecommerce: envio a domicilio o retiro en el local
     tipo_entrega      VARCHAR(20) NOT NULL DEFAULT 'delivery',
+    -- Agregado para el ecommerce: datos de la direccion de envio a domicilio
+    -- (vacios cuando se retira en el local)
+    departamento      VARCHAR(30),
+    localidad         VARCHAR(80),
+    provincia         VARCHAR(50),
+    codigo_postal     VARCHAR(10),
     CONSTRAINT ck_envio_costo CHECK (costo >= 0),
     CONSTRAINT ck_envio_tipo_entrega CHECK (tipo_entrega IN ('delivery', 'retiro'))
 );
