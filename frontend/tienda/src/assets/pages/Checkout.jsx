@@ -12,7 +12,9 @@ import { leerDireccion, validarDireccion, textoDireccion, DIRECCION_VACIA } from
 import API_BASE_URL from '../../config';
 
 const Checkout = () => {
-  const { items, resumen, isAuthenticated, isLoading } = useCarrito();
+  const { items: itemsCarrito, resumen, isAuthenticated, isLoading } = useCarrito();
+  // Los productos sin stock quedan en el carrito pero no entran en la compra
+  const items = itemsCarrito.filter((i) => !i.sin_stock);
   const montoEnvioGratis = useEnvioGratis();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);

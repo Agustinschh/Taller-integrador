@@ -59,6 +59,22 @@ def costo_envio_por_cp(codigo_postal):
 ESTADOS_VENDIDOS = ('pagado', 'procesando', 'enviado', 'entregado')
 
 
+
+def tiene_productos_con_stock(carrito):
+    """El carrito tiene al menos un producto que se puede comprar."""
+    if not carrito:
+        return False
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT 1 FROM linea_carrito lc JOIN producto p ON p.id_producto = lc.id_producto
+            WHERE lc.id_carrito = %s AND p.stock > 0 AND p.activo
+            LIMIT 1
+            """,
+            [carrito.id],
+        )
+        return cursor.fetchone() is not None
+
 class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Compras del usuario autenticado. Las compras se crean con
@@ -167,14 +183,14 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
         Despues se aplica el envio gratis o el retiro en el local.
         """
         carrito = Carrito.objects.filter(usuario=request.user).first()
-        if not carrito or carrito.total <= 0:
+        if not tiene_productos_con_stock(carrito):
             # El cliente volvio atras desde el pago: su compra pendiente vuelve
             # al carrito y se arma de nuevo (por ejemplo, con otra direccion)
             pendiente = Orden.objects.filter(usuario=request.user, estado='pendiente').order_by('-id').first()
             if pendiente:
                 cancelar_orden(pendiente, devolver_al_carrito=True)
                 carrito = Carrito.objects.filter(usuario=request.user).first()
-        if not carrito or carrito.total <= 0:
+        if not tiene_productos_con_stock(carrito):
             return Response({'error': 'El carrito está vacío'}, status=status.HTTP_400_BAD_REQUEST)
 
         metodo_entrega = request.data.get('metodo_entrega', 'delivery')
@@ -202,10 +218,28 @@ class OrdenViewSet(viewsets.ReadOnlyModelViewSet):
                     cancelar_orden(pendiente)
 
                 with connection.cursor() as cursor:
+                    # Los productos sin stock no se compran: se apartan antes del
+                    # procedimiento y despues vuelven al carrito
+                    cursor.execute(
+                        """
+                        DELETE FROM linea_carrito lc USING producto p
+                        WHERE lc.id_carrito = %s AND p.id_producto = lc.id_producto AND p.stock <= 0
+                        RETURNING lc.id_producto, lc.cantidad, lc.subtotal
+                        """,
+                        [carrito.id],
+                    )
+                    apartadas = cursor.fetchall()
+
                     cursor.execute(
                         "CALL pr_concretar_compra(%s, %s, %s)",
                         [request.user.id, direccion_envio, cupon_codigo],
                     )
+
+                    for id_producto, cantidad, subtotal in apartadas:
+                        cursor.execute(
+                            "INSERT INTO linea_carrito (id_carrito, id_producto, cantidad, subtotal) VALUES (%s, %s, %s, %s)",
+                            [carrito.id, id_producto, cantidad, subtotal],
+                        )
 
                 orden = Orden.objects.filter(usuario=request.user).order_by('-id').first()
                 envio = Envio.objects.get(orden=orden)

@@ -91,10 +91,12 @@ export const CarritoProvider = ({ children }) => {
       // stock no se pierdan entre dos pedidos al backend.
       const { items: itemsData = [], avisos: avisosData = [] } = await carritoService.obtenerCarrito();
       setItems(itemsData);
+      // Los productos sin stock quedan en el carrito pero no suman al total
+      const disponibles = itemsData.filter((i) => !i.sin_stock);
       setResumen({
-        total_items: itemsData.reduce((t, i) => t + i.cantidad, 0),
-        total_precio: itemsData.reduce((t, i) => t + i.subtotal, 0),
-        items_count: itemsData.length,
+        total_items: disponibles.reduce((t, i) => t + i.cantidad, 0),
+        total_precio: disponibles.reduce((t, i) => t + i.subtotal, 0),
+        items_count: disponibles.length,
       });
       if (avisosData.length > 0) setAvisos(avisosData);
       

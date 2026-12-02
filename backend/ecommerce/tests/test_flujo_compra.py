@@ -11,6 +11,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.core import mail
+from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -51,6 +52,7 @@ class BaseBloqueMundo(APITestCase):
         parche = patch('pagos.views.buscar_pago_aprobado', return_value=None)
         self.buscar_pago = parche.start()
         self.addCleanup(parche.stop)
+        cache.clear()
 
     def login(self, usuario=None):
         self.client.force_authenticate(user=usuario or self.cliente)
@@ -203,11 +205,45 @@ class CarritoTests(BaseBloqueMundo):
         Producto.objects.filter(id=self.halcon.id).update(stock=2)
         Producto.objects.filter(id=self.yoda.id).update(stock=0)
         r = self.client.get('/api/carrito/', {'con_avisos': 'true'})
-        self.assertEqual([(i['id'], i['cantidad']) for i in r.data['items']], [(self.halcon.id, 2)])
+        # Yoda queda en el carrito marcado sin stock
+        self.assertEqual([(i['id'], i['cantidad'], i['sin_stock']) for i in r.data['items']],
+                         [(self.halcon.id, 2, False), (self.yoda.id, 1, True)])
         self.assertEqual(len(r.data['avisos']), 2)
         self.assertIn('Yoda se quedó sin stock', ' '.join(r.data['avisos']))
+        # El resumen no cuenta los productos sin stock
+        self.assertEqual(self.client.get('/api/carrito/resumen/').data['total_precio'], 200000.0)
         # La segunda vez el carrito ya esta corregido y no hay avisos nuevos
         self.assertEqual(self.client.get('/api/carrito/', {'con_avisos': 'true'}).data['avisos'], [])
+
+    def test_producto_sin_stock_vuelve_cuando_se_repone(self):
+        self.login()
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        self.client.get('/api/carrito/', {'con_avisos': 'true'})
+        # Otro cliente cancela su compra y el stock vuelve
+        Producto.objects.filter(id=self.yoda.id).update(stock=1)
+        r = self.client.get('/api/carrito/', {'con_avisos': 'true'})
+        self.assertEqual([(i['id'], i['sin_stock']) for i in r.data['items']], [(self.yoda.id, False)])
+        self.assertEqual(r.data['avisos'], ['Yoda volvió a tener stock.'])
+
+    def test_comprar_deja_en_el_carrito_lo_que_no_tiene_stock(self):
+        self.login()
+        self.agregar(self.halcon, 1)
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        r = self.comprar(metodo_entrega='retiro')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(Orden.objects.get(id=r.data['orden_id']).subtotal, Decimal('100000'))
+        items = self.client.get('/api/carrito/').data
+        self.assertEqual([(i['id'], i['sin_stock']) for i in items], [(self.yoda.id, True)])
+
+    def test_no_se_compra_un_carrito_solo_con_productos_sin_stock(self):
+        self.login()
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        r = self.comprar(metodo_entrega='retiro')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(len(self.client.get('/api/carrito/').data), 1)
 
     def test_combo_usa_el_precio_de_la_base(self):
         combo = Combo.objects.create(nombre='Pack', precio=Decimal('90000'))
