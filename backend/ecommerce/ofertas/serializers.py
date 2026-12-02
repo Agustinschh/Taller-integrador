@@ -54,6 +54,12 @@ class PromocionAdminSerializer(serializers.ModelSerializer):
         fin = data.get('fecha_fin', getattr(self.instance, 'fecha_fin', None))
         if inicio and fin and fin <= inicio:
             raise serializers.ValidationError({'fecha_fin': 'La fecha de fin debe ser posterior a la de inicio.'})
+        activo = data.get('activo', getattr(self.instance, 'activo', True))
+        producto = data.get('producto', getattr(self.instance, 'producto', None))
+        if activo and producto:
+            otra = Oferta.superpuesta(producto.id, inicio, fin, getattr(self.instance, 'id', None))
+            if otra:
+                raise serializers.ValidationError(Oferta.mensaje_superpuesta(otra))
         return data
 
 

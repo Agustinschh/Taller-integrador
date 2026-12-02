@@ -272,7 +272,7 @@ const adminRequest = async (path, { method = 'GET', body } = {}) => {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const mensaje = data.error || data.detail
-      || Object.entries(data).map(([campo, errores]) => `${campo}: ${[].concat(errores).join(' ')}`).join(' | ')
+      || Object.entries(data).map(([campo, errores]) => (campo === 'non_field_errors' ? '' : `${campo}: `) + [].concat(errores).join(' ')).join(' | ')
       || `Error ${response.status}`;
     throw new Error(mensaje);
   }

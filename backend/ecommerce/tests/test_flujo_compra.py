@@ -629,6 +629,33 @@ class PanelAdministracionTests(BaseBloqueMundo):
         datos['fecha_fin'] = datos['fecha_inicio']
         self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 400)
 
+    def test_no_se_superponen_promociones_del_mismo_producto(self):
+        self.login(self.admin)
+        ahora = timezone.now()
+        datos = {
+            'producto': self.halcon.id, 'descripcion': 'Diciembre', 'porcentaje_descuento': 20,
+            'fecha_inicio': ahora.isoformat(), 'fecha_fin': (ahora + timedelta(days=30)).isoformat(), 'activo': True,
+        }
+        primera = self.client.post('/api/ofertas/admin/promociones/', datos, format='json')
+        self.assertEqual(primera.status_code, 201)
+        # Otra en fechas que se pisan: rechazada
+        datos.update(porcentaje_descuento=10, fecha_inicio=(ahora + timedelta(days=10)).isoformat(),
+                     fecha_fin=(ahora + timedelta(days=40)).isoformat())
+        r = self.client.post('/api/ofertas/admin/promociones/', datos, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('ya tiene una oferta del 20%', str(r.data))
+        # Programada para despues de que termine la primera: permitida
+        datos.update(fecha_inicio=(ahora + timedelta(days=30)).isoformat(),
+                     fecha_fin=(ahora + timedelta(days=60)).isoformat())
+        self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 201)
+        # Editar la primera no choca consigo misma
+        url = f"/api/ofertas/admin/promociones/{primera.data['id']}/"
+        self.assertEqual(self.client.patch(url, {'porcentaje_descuento': 25}, format='json').status_code, 200)
+        # Desactivada no cuenta: se puede crear otra en sus fechas
+        self.client.patch(url, {'activo': False}, format='json')
+        datos.update(fecha_inicio=ahora.isoformat(), fecha_fin=(ahora + timedelta(days=5)).isoformat())
+        self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 201)
+
     def test_crear_cupon(self):
         self.login(self.admin)
         r = self.client.post('/api/cupones/admin/', {

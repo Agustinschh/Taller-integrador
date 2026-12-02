@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from productos.models import Producto
@@ -47,6 +48,31 @@ class Oferta(models.Model):
     def is_active(self):
         now = timezone.now()
         return self.activo and self.fecha_inicio <= now <= self.fecha_fin
+
+    @staticmethod
+    def superpuesta(producto_id, inicio, fin, excluir_id=None):
+        """
+        Otra promocion activa del mismo producto cuyo periodo se pisa con
+        [inicio, fin]. Un producto no puede tener dos promociones a la vez.
+        """
+        if not (producto_id and inicio and fin):
+            return None
+        return (Oferta.objects.filter(producto_id=producto_id, activo=True,
+                                      fecha_inicio__lt=fin, fecha_fin__gt=inicio)
+                .exclude(id=excluir_id).first())
+
+    @staticmethod
+    def mensaje_superpuesta(otra):
+        return (f'Este producto ya tiene una oferta del {otra.porcentaje_descuento}% del '
+                f'{otra.fecha_inicio:%d/%m/%Y} al {otra.fecha_fin:%d/%m/%Y}. '
+                'Editala o desactivala antes de crear otra.')
+
+    def clean(self):
+        """Validacion del admin de Django."""
+        if self.activo:
+            otra = Oferta.superpuesta(self.producto_id, self.fecha_inicio, self.fecha_fin, self.pk)
+            if otra:
+                raise ValidationError(Oferta.mensaje_superpuesta(otra))
 
 
 def precio_vigente(producto):
