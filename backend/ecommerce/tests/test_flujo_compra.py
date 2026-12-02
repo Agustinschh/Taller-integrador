@@ -363,6 +363,15 @@ class CompraSinPagarTests(BaseBloqueMundo):
         self.assertEqual(self.carrito(), [(self.halcon.id, 2)])
         self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('200000'))
 
+    def test_detalle_informa_hasta_cuando_se_puede_pagar(self):
+        r = self.client.get(f'/api/ordenes/ordenes/{self.orden_id}/detalle_orden/')
+        self.assertEqual(r.status_code, 200)
+        orden = Orden.objects.get(id=self.orden_id)
+        self.assertEqual(r.data['vence'], (orden.fecha + timedelta(minutes=30)).isoformat())
+        Orden.objects.filter(id=self.orden_id).update(estado='cancelado')
+        r = self.client.get(f'/api/ordenes/ordenes/{self.orden_id}/detalle_orden/')
+        self.assertIsNone(r.data['vence'])
+
     def test_compra_dentro_del_plazo_sigue_pendiente(self):
         from ordenes.services import cancelar_pendientes_vencidas
         self.envejecer(10)

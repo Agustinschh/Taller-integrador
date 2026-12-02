@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.db import connection
 from .models import Orden
+from .services import vencimiento
 
 
 def obtener_lineas_compra(orden_id):
@@ -42,6 +43,7 @@ class OrdenSerializer(serializers.ModelSerializer):
     direccion_envio = serializers.ReadOnlyField()
     email_contacto = serializers.ReadOnlyField()
     nombre_completo = serializers.ReadOnlyField()
+    vence = serializers.SerializerMethodField()
 
     class Meta:
         model = Orden
@@ -64,6 +66,10 @@ class OrdenSerializer(serializers.ModelSerializer):
     def get_estado_envio(self, obj):
         envio = obj._envio()
         return envio.get_estado_display() if envio else None
+
+    def get_vence(self, obj):
+        """Hasta cuando se puede pagar una compra pendiente."""
+        return vencimiento(obj).isoformat() if obj.estado == 'pendiente' and obj.fecha else None
 
     def get_estado_pago(self, obj):
         pago = getattr(obj, 'pago', None)
