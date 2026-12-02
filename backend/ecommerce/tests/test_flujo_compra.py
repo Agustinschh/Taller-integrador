@@ -557,6 +557,25 @@ class ComentariosTests(BaseBloqueMundo):
         Orden.objects.filter(id=orden_id).update(estado='pagado')
         self.assertEqual(self.comentar().status_code, 201)
 
+    def test_la_tienda_sabe_si_puede_comentar(self):
+        url = f'/api/resenas/puede_comentar/?producto={self.yoda.id}'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.login()
+        self.assertFalse(self.client.get(url).data['puede'])
+        self.agregar(self.yoda)
+        Orden.objects.filter(id=self.comprar().data['orden_id']).update(estado='pagado')
+        self.assertTrue(self.client.get(url).data['puede'])
+
+    def test_las_resenas_son_anonimas(self):
+        self.login()
+        self.agregar(self.yoda)
+        Orden.objects.filter(id=self.comprar().data['orden_id']).update(estado='pagado')
+        self.comentar()
+        self.client.force_authenticate(user=None)
+        resena = self.client.get(f'/api/resenas/?producto={self.yoda.id}').data[0]
+        self.assertEqual(set(resena), {'id', 'producto', 'calificacion', 'comentario', 'fecha'})
+        self.assertNotIn('Ana', str(resena))
+
 
 class FavoritosTests(BaseBloqueMundo):
     def test_agregar_y_quitar_favorito(self):

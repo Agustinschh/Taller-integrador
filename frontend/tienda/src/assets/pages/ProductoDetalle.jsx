@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
-import { Heart, ShoppingCart, ArrowLeft, Star, Plus, Minus, Flame, AlertTriangle, ShieldCheck, User, Film, Baby } from 'lucide-react';
+import { Heart, ShoppingCart, ArrowLeft, Star, Plus, Minus, Flame, AlertTriangle, ShieldCheck, Film, Baby } from 'lucide-react';
 import { useCarrito } from '../../context/CarritoContext.jsx';
 import { useDeseos } from '../../context/DeseosContext.jsx';
 import API_BASE_URL from '../../config';
@@ -19,6 +19,7 @@ export default function ProductoDetalle() {
   const [nuevaReseña, setNuevaReseña] = useState({ calificacion: 5, comentario: '' });
   const [loadingReseña, setLoadingReseña] = useState(false);
   const [reseñaError, setReseñaError] = useState('');
+  const [puedeComentar, setPuedeComentar] = useState(false);
 
   const { agregarProducto } = useCarrito();
   const { toggleProducto, items: deseosItems } = useDeseos();
@@ -76,6 +77,14 @@ export default function ProductoDetalle() {
               const reseñasData = await reseñasResponse.json();
               const listaReseñas = Array.isArray(reseñasData) ? reseñasData : (reseñasData.results || []);
               setReseñas(listaReseñas);
+            }
+            // El formulario solo se muestra a quien compró el producto
+            const token = localStorage.getItem('access_token');
+            if (token) {
+              const r = await fetch(`${API_BASE_URL}/reseñas/puede_comentar/?producto=${productData.id}`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              setPuedeComentar(r.ok && (await r.json()).puede);
             }
           } catch (error) {
             console.error('Error loading reseñas:', error);
@@ -474,7 +483,8 @@ export default function ProductoDetalle() {
             </span>
           </div>
           
-          <div className="mb-8 bg-slate-50 p-4 sm:p-6 rounded-xl border border-slate-200">
+          {puedeComentar ? (
+          <div className="mb-8 bg-slate-50 p-4 sm:p-6 rounded-xl border border-slate-200 text-left">
             <h3 className="text-lg font-semibold mb-2" style={{ color: '#4D648D' }}>Dejar una reseña</h3>
             <p className="text-xs text-slate-500 mb-4">
               🔒 Tu opinión se publicará de manera anónima para proteger tu privacidad. Solo se validará que hayas adquirido el producto.
@@ -502,6 +512,7 @@ export default function ProductoDetalle() {
                 <textarea 
                   className="w-full border rounded-lg p-3 bg-white focus:ring-2 focus:ring-slate-400 outline-none" 
                   rows="3"
+                  maxLength={300}
                   placeholder="¿Qué te pareció el producto? Cuéntale a otros compradores tu experiencia..."
                   value={nuevaReseña.comentario}
                   onChange={(e) => setNuevaReseña({...nuevaReseña, comentario: e.target.value})}
@@ -518,36 +529,33 @@ export default function ProductoDetalle() {
               </Button>
             </form>
           </div>
+          ) : (
+            <p className="mb-6 text-sm text-slate-500 text-left">
+              Solo los clientes que compraron este producto pueden dejar una reseña.
+            </p>
+          )}
 
           <div className="space-y-4">
             {reseñas.length > 0 ? (
               reseñas.map((reseña) => (
-                <div key={reseña.id} className="border-b pb-4 last:border-b-0">
+                <div key={reseña.id} className="border-b pb-4 last:border-b-0 text-left">
+                  {/* Reseña anónima: estrellas, fecha y comentario */}
                   <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-full bg-slate-200 flex items-center justify-center text-slate-600">
-                        <User className="h-4 w-4" />
-                      </div>
-                      <span className="font-semibold text-slate-800 text-sm">{reseña.usuario_nombre || "Comprador Anónimo"}</span>
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Comprador Verificado
-                      </span>
+                    <div className="flex">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-4 w-4 ${star <= reseña.calificacion ? 'text-yellow-400 fill-current' : 'text-gray-300'}`}
+                        />
+                      ))}
                     </div>
-                    <span className="text-xs text-gray-500">{new Date(reseña.fecha).toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex mb-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star 
-                        key={star}
-                        className={`h-4 w-4 ${star <= reseña.calificacion ? 'text-yellow-400 fill-current' : 'text-gray-300'}`} 
-                      />
-                    ))}
+                    <span className="text-xs text-gray-500">{new Date(reseña.fecha).toLocaleDateString('es-AR')}</span>
                   </div>
                   <p className="text-gray-700 text-sm leading-relaxed">{reseña.comentario}</p>
                 </div>
               ))
             ) : (
-              <p className="text-gray-500 italic text-center py-6">No hay reseñas todavía. ¡Sé el primero en opinar!</p>
+              <p className="text-gray-500 italic text-center py-6">No hay reseñas todavía.{puedeComentar && ' ¡Sé el primero en opinar!'}</p>
             )}
           </div>
         </div>
