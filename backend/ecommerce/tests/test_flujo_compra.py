@@ -217,6 +217,21 @@ class CarritoTests(BaseBloqueMundo):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('90000'))
 
+    def test_ahorro_del_combo_considera_las_ofertas(self):
+        combo = Combo.objects.create(nombre='Pack', precio=Decimal('90000'))
+        ComboProducto.objects.create(combo=combo, producto=self.halcon, cantidad=1)
+        ComboProducto.objects.create(combo=combo, producto=self.yoda, cantidad=1)
+        self.assertEqual(combo.porcentaje_ahorro, 25)  # 120000 por separado
+        Oferta.objects.create(producto=self.halcon, porcentaje_descuento=20,
+                              fecha_fin=timezone.now() + timedelta(days=1))
+        # Con la oferta, por separado cuesta 80000 + 20000 = 100000
+        self.assertEqual(combo.precio_original_total, Decimal('100000'))
+        self.assertEqual(combo.porcentaje_ahorro, 10)
+        # Los descuentos no se suman: el combo se sigue cobrando 90000
+        self.login()
+        self.client.post('/api/carrito/agregar_combo/', {'combo_id': combo.id}, format='json')
+        self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('90000'))
+
     def test_combo_sin_id_es_rechazado(self):
         self.login()
         r = self.client.post('/api/carrito/agregar_combo/', {

@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from django.db import models
 from django.utils import timezone
 from productos.models import Producto
@@ -47,6 +49,20 @@ class Oferta(models.Model):
         return self.activo and self.fecha_inicio <= now <= self.fecha_fin
 
 
+def precio_vigente(producto):
+    """Precio del producto con la promocion vigente aplicada (si tiene)."""
+    now = timezone.now()
+    oferta = producto.ofertas.filter(
+        activo=True,
+        fecha_inicio__lte=now,
+        fecha_fin__gte=now,
+    ).first()
+    if oferta:
+        precio = Decimal(oferta.precio_con_descuento).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        return precio, True, int(oferta.porcentaje_descuento)
+    return Decimal(producto.precio), False, 0
+
+
 class Combo(models.Model):
     """Tabla combo: conjunto de productos con un precio especial."""
     id = models.AutoField(primary_key=True, db_column='id_combo')
@@ -70,7 +86,12 @@ class Combo(models.Model):
 
     @property
     def precio_original_total(self):
-        return sum(item.producto.precio * item.cantidad for item in self.items.all())
+        """
+        Lo que costarian los productos comprados por separado, con sus ofertas
+        vigentes. Contra este valor se calcula el ahorro del combo, asi no se
+        muestra un ahorro mayor al real cuando algun producto ya esta en oferta.
+        """
+        return sum(precio_vigente(item.producto)[0] * item.cantidad for item in self.items.all())
 
     @property
     def porcentaje_ahorro(self):

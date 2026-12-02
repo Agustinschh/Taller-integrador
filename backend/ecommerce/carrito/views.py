@@ -10,21 +10,9 @@ from rest_framework.response import Response
 from .models import Carrito
 from productos.models import Producto
 from productos.serializers import ProductoSerializer
+from ofertas.models import precio_vigente
 
 CENTAVO = Decimal('0.01')
-
-
-def precio_vigente(producto):
-    """Precio del producto con la promocion vigente aplicada (si tiene)."""
-    now = timezone.now()
-    oferta = producto.ofertas.filter(
-        activo=True,
-        fecha_inicio__lte=now,
-        fecha_fin__gte=now,
-    ).first()
-    if oferta:
-        return Decimal(oferta.precio_con_descuento).quantize(CENTAVO, rounding=ROUND_HALF_UP), True, int(oferta.porcentaje_descuento)
-    return Decimal(producto.precio), False, 0
 
 
 class CarritoViewSet(viewsets.ViewSet):
