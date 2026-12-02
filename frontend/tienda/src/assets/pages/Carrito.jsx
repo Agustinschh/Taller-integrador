@@ -16,6 +16,7 @@ import {
   Loader2,
   AlertTriangle,
   X,
+  Clock,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -23,6 +24,7 @@ import { Input } from "../components/ui/input";
 import { useCarrito } from "../../context/CarritoContext";
 import ConfirmModal from "../components/ConfirmModal";
 import { envioService } from "../../services/envioService";
+import { ordenService } from "../../services/carritoService";
 import FormularioDireccion from "../components/FormularioDireccion";
 import { DIRECCION_VACIA, leerDireccion, guardarDireccion, validarDireccion } from "../../services/direccionEnvio";
 
@@ -45,6 +47,13 @@ export default function Carrito() {
   const [isRemoving, setIsRemoving] = useState(null);
   const [isClearing, setIsClearing] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [compraPendiente, setCompraPendiente] = useState(null);
+
+  // Si el cliente dejó una compra sin pagar, se le avisa para que la pague o la cancele
+  useEffect(() => {
+    if (!localStorage.getItem("access_token")) return;
+    ordenService.compraPendiente().then(setCompraPendiente).catch(() => {});
+  }, []);
   
   // Estados para Correo Argentino
   const [codigoPostal, setCodigoPostal] = useState(() => leerDireccion()?.codigo_postal || "");
@@ -300,6 +309,23 @@ export default function Carrito() {
       </div>
 
       <div className="display max-w-7xl mx-auto px-4 py-6 sm:py-8 p-4">
+        {compraPendiente && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
+            <Clock className="h-5 w-5 text-amber-600 shrink-0" />
+            <p className="flex-1 text-sm text-amber-900">
+              Tenés una compra sin pagar (<strong>#{compraPendiente.id}</strong>). Podés pagarla o cancelarla
+              para que los productos vuelvan al carrito.
+            </p>
+            <Button
+              onClick={() => navigate(`/orden/${compraPendiente.id}`)}
+              className="text-white shrink-0"
+              style={{ backgroundColor: "#283655" }}
+            >
+              Ver compra
+            </Button>
+          </div>
+        )}
+
         {/* Productos quitados o ajustados porque cambio el stock */}
         {avisos.length > 0 && (
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
