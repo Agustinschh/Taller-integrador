@@ -11,6 +11,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.core import mail
+from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -51,6 +52,7 @@ class BaseBloqueMundo(APITestCase):
         parche = patch('pagos.views.buscar_pago_aprobado', return_value=None)
         self.buscar_pago = parche.start()
         self.addCleanup(parche.stop)
+        cache.clear()
 
     def login(self, usuario=None):
         self.client.force_authenticate(user=usuario or self.cliente)
@@ -203,11 +205,45 @@ class CarritoTests(BaseBloqueMundo):
         Producto.objects.filter(id=self.halcon.id).update(stock=2)
         Producto.objects.filter(id=self.yoda.id).update(stock=0)
         r = self.client.get('/api/carrito/', {'con_avisos': 'true'})
-        self.assertEqual([(i['id'], i['cantidad']) for i in r.data['items']], [(self.halcon.id, 2)])
+        # Yoda queda en el carrito marcado sin stock
+        self.assertEqual([(i['id'], i['cantidad'], i['sin_stock']) for i in r.data['items']],
+                         [(self.halcon.id, 2, False), (self.yoda.id, 1, True)])
         self.assertEqual(len(r.data['avisos']), 2)
         self.assertIn('Yoda se quedó sin stock', ' '.join(r.data['avisos']))
+        # El resumen no cuenta los productos sin stock
+        self.assertEqual(self.client.get('/api/carrito/resumen/').data['total_precio'], 200000.0)
         # La segunda vez el carrito ya esta corregido y no hay avisos nuevos
         self.assertEqual(self.client.get('/api/carrito/', {'con_avisos': 'true'}).data['avisos'], [])
+
+    def test_producto_sin_stock_vuelve_cuando_se_repone(self):
+        self.login()
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        self.client.get('/api/carrito/', {'con_avisos': 'true'})
+        # Otro cliente cancela su compra y el stock vuelve
+        Producto.objects.filter(id=self.yoda.id).update(stock=1)
+        r = self.client.get('/api/carrito/', {'con_avisos': 'true'})
+        self.assertEqual([(i['id'], i['sin_stock']) for i in r.data['items']], [(self.yoda.id, False)])
+        self.assertEqual(r.data['avisos'], ['Yoda volvió a tener stock.'])
+
+    def test_comprar_deja_en_el_carrito_lo_que_no_tiene_stock(self):
+        self.login()
+        self.agregar(self.halcon, 1)
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        r = self.comprar(metodo_entrega='retiro')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(Orden.objects.get(id=r.data['orden_id']).subtotal, Decimal('100000'))
+        items = self.client.get('/api/carrito/').data
+        self.assertEqual([(i['id'], i['sin_stock']) for i in items], [(self.yoda.id, True)])
+
+    def test_no_se_compra_un_carrito_solo_con_productos_sin_stock(self):
+        self.login()
+        self.agregar(self.yoda, 1)
+        Producto.objects.filter(id=self.yoda.id).update(stock=0)
+        r = self.comprar(metodo_entrega='retiro')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(len(self.client.get('/api/carrito/').data), 1)
 
     def test_combo_usa_el_precio_de_la_base(self):
         combo = Combo.objects.create(nombre='Pack', precio=Decimal('90000'))
@@ -215,6 +251,21 @@ class CarritoTests(BaseBloqueMundo):
         self.login()
         r = self.client.post('/api/carrito/agregar_combo/', {'combo_id': combo.id, 'precio_combo': 1}, format='json')
         self.assertEqual(r.status_code, 201)
+        self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('90000'))
+
+    def test_ahorro_del_combo_considera_las_ofertas(self):
+        combo = Combo.objects.create(nombre='Pack', precio=Decimal('90000'))
+        ComboProducto.objects.create(combo=combo, producto=self.halcon, cantidad=1)
+        ComboProducto.objects.create(combo=combo, producto=self.yoda, cantidad=1)
+        self.assertEqual(combo.porcentaje_ahorro, 25)  # 120000 por separado
+        Oferta.objects.create(producto=self.halcon, porcentaje_descuento=20,
+                              fecha_fin=timezone.now() + timedelta(days=1))
+        # Con la oferta, por separado cuesta 80000 + 20000 = 100000
+        self.assertEqual(combo.precio_original_total, Decimal('100000'))
+        self.assertEqual(combo.porcentaje_ahorro, 10)
+        # Los descuentos no se suman: el combo se sigue cobrando 90000
+        self.login()
+        self.client.post('/api/carrito/agregar_combo/', {'combo_id': combo.id}, format='json')
         self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('90000'))
 
     def test_combo_sin_id_es_rechazado(self):
@@ -362,6 +413,15 @@ class CompraSinPagarTests(BaseBloqueMundo):
         self.assertEqual(self.halcon.stock, 5)
         self.assertEqual(self.carrito(), [(self.halcon.id, 2)])
         self.assertEqual(Carrito.objects.get(usuario=self.cliente).total, Decimal('200000'))
+
+    def test_detalle_informa_hasta_cuando_se_puede_pagar(self):
+        r = self.client.get(f'/api/ordenes/ordenes/{self.orden_id}/detalle_orden/')
+        self.assertEqual(r.status_code, 200)
+        orden = Orden.objects.get(id=self.orden_id)
+        self.assertEqual(r.data['vence'], (orden.fecha + timedelta(minutes=30)).isoformat())
+        Orden.objects.filter(id=self.orden_id).update(estado='cancelado')
+        r = self.client.get(f'/api/ordenes/ordenes/{self.orden_id}/detalle_orden/')
+        self.assertIsNone(r.data['vence'])
 
     def test_compra_dentro_del_plazo_sigue_pendiente(self):
         from ordenes.services import cancelar_pendientes_vencidas
@@ -533,6 +593,25 @@ class ComentariosTests(BaseBloqueMundo):
         Orden.objects.filter(id=orden_id).update(estado='pagado')
         self.assertEqual(self.comentar().status_code, 201)
 
+    def test_la_tienda_sabe_si_puede_comentar(self):
+        url = f'/api/resenas/puede_comentar/?producto={self.yoda.id}'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.login()
+        self.assertFalse(self.client.get(url).data['puede'])
+        self.agregar(self.yoda)
+        Orden.objects.filter(id=self.comprar().data['orden_id']).update(estado='pagado')
+        self.assertTrue(self.client.get(url).data['puede'])
+
+    def test_las_resenas_son_anonimas(self):
+        self.login()
+        self.agregar(self.yoda)
+        Orden.objects.filter(id=self.comprar().data['orden_id']).update(estado='pagado')
+        self.comentar()
+        self.client.force_authenticate(user=None)
+        resena = self.client.get(f'/api/resenas/?producto={self.yoda.id}').data[0]
+        self.assertEqual(set(resena), {'id', 'producto', 'calificacion', 'comentario', 'fecha'})
+        self.assertNotIn('Ana', str(resena))
+
 
 class FavoritosTests(BaseBloqueMundo):
     def test_agregar_y_quitar_favorito(self):
@@ -604,6 +683,33 @@ class PanelAdministracionTests(BaseBloqueMundo):
         self.assertEqual(len(self.client.get('/api/ofertas/').data), 1)
         datos['fecha_fin'] = datos['fecha_inicio']
         self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 400)
+
+    def test_no_se_superponen_promociones_del_mismo_producto(self):
+        self.login(self.admin)
+        ahora = timezone.now()
+        datos = {
+            'producto': self.halcon.id, 'descripcion': 'Diciembre', 'porcentaje_descuento': 20,
+            'fecha_inicio': ahora.isoformat(), 'fecha_fin': (ahora + timedelta(days=30)).isoformat(), 'activo': True,
+        }
+        primera = self.client.post('/api/ofertas/admin/promociones/', datos, format='json')
+        self.assertEqual(primera.status_code, 201)
+        # Otra en fechas que se pisan: rechazada
+        datos.update(porcentaje_descuento=10, fecha_inicio=(ahora + timedelta(days=10)).isoformat(),
+                     fecha_fin=(ahora + timedelta(days=40)).isoformat())
+        r = self.client.post('/api/ofertas/admin/promociones/', datos, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('ya tiene una oferta del 20%', str(r.data))
+        # Programada para despues de que termine la primera: permitida
+        datos.update(fecha_inicio=(ahora + timedelta(days=30)).isoformat(),
+                     fecha_fin=(ahora + timedelta(days=60)).isoformat())
+        self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 201)
+        # Editar la primera no choca consigo misma
+        url = f"/api/ofertas/admin/promociones/{primera.data['id']}/"
+        self.assertEqual(self.client.patch(url, {'porcentaje_descuento': 25}, format='json').status_code, 200)
+        # Desactivada no cuenta: se puede crear otra en sus fechas
+        self.client.patch(url, {'activo': False}, format='json')
+        datos.update(fecha_inicio=ahora.isoformat(), fecha_fin=(ahora + timedelta(days=5)).isoformat())
+        self.assertEqual(self.client.post('/api/ofertas/admin/promociones/', datos, format='json').status_code, 201)
 
     def test_crear_cupon(self):
         self.login(self.admin)

@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 from rest_framework import viewsets, status
@@ -10,21 +11,9 @@ from rest_framework.response import Response
 from .models import Carrito
 from productos.models import Producto
 from productos.serializers import ProductoSerializer
+from ofertas.models import precio_vigente
 
 CENTAVO = Decimal('0.01')
-
-
-def precio_vigente(producto):
-    """Precio del producto con la promocion vigente aplicada (si tiene)."""
-    now = timezone.now()
-    oferta = producto.ofertas.filter(
-        activo=True,
-        fecha_inicio__lte=now,
-        fecha_fin__gte=now,
-    ).first()
-    if oferta:
-        return Decimal(oferta.precio_con_descuento).quantize(CENTAVO, rounding=ROUND_HALF_UP), True, int(oferta.porcentaje_descuento)
-    return Decimal(producto.precio), False, 0
 
 
 class CarritoViewSet(viewsets.ViewSet):
@@ -52,13 +41,24 @@ class CarritoViewSet(viewsets.ViewSet):
     def _get_lineas_sanitizadas(self, carrito, request, avisos=None):
         """
         Devuelve los productos del carrito revisados contra el stock actual.
-        El carrito no reserva stock: si un producto se quedo sin stock o se dio
-        de baja se quita, y si queda menos stock se ajusta la cantidad. Cada
-        cambio se agrega a `avisos` para informarle al cliente.
+        El carrito no reserva stock:
+        - un producto dado de baja se quita del carrito;
+        - un producto sin stock queda en el carrito marcado `sin_stock` (no
+          suma al total ni se compra) y vuelve a estar disponible solo cuando
+          se repone el stock, por ejemplo si otro cliente cancela su compra;
+        - si queda menos stock que lo pedido, se ajusta la cantidad.
+        Cada cambio se agrega a `avisos` para informarle al cliente.
         """
+        informar = avisos is not None
         avisos = avisos if avisos is not None else []
         if not carrito:
             return []
+
+        # Productos que el cliente ya vio sin stock, para avisarle una sola vez
+        # que se agotaron y despues avisarle cuando vuelven
+        clave_sin_stock = f'carrito_sin_stock_{carrito.id}'
+        sin_stock_antes = set(cache.get(clave_sin_stock, []))
+        sin_stock_ahora = set()
 
         with connection.cursor() as cursor:
             cursor.execute(
@@ -78,11 +78,10 @@ class CarritoViewSet(viewsets.ViewSet):
         items = []
         for prod_id, cantidad, subtotal in rows:
             producto = productos_map.get(prod_id)
-            # Se quitan del carrito los productos dados de baja o sin stock
-            if not producto or not producto.activo or producto.stock <= 0:
+            # Se quitan del carrito los productos dados de baja
+            if not producto or not producto.activo:
                 nombre = producto.nombre if producto else 'Un producto'
-                motivo = 'se quedó sin stock' if producto and producto.activo else 'ya no está disponible'
-                avisos.append(f'{nombre} {motivo} y se quitó de tu carrito.')
+                avisos.append(f'{nombre} ya no está disponible y se quitó de tu carrito.')
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "DELETE FROM linea_carrito WHERE id_carrito = %s AND id_producto = %s",
@@ -92,6 +91,16 @@ class CarritoViewSet(viewsets.ViewSet):
 
             subtotal = Decimal(subtotal)
             precio_unitario = (subtotal / cantidad).quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+            # Sin stock: queda en el carrito, pero no se puede comprar
+            if producto.stock <= 0:
+                sin_stock_ahora.add(prod_id)
+                if prod_id not in sin_stock_antes:
+                    avisos.append(f'{producto.nombre} se quedó sin stock. Queda en tu carrito y vas a poder comprarlo cuando vuelva.')
+                items.append(self._item(carrito, producto, cantidad, subtotal, precio_unitario, request, sin_stock=True))
+                continue
+            if prod_id in sin_stock_antes:
+                avisos.append(f'{producto.nombre} volvió a tener stock.')
 
             if cantidad > producto.stock:
                 avisos.append(
@@ -106,22 +115,28 @@ class CarritoViewSet(viewsets.ViewSet):
                         [cantidad, subtotal, carrito.id, prod_id],
                     )
 
-            precio_lista = Decimal(producto.precio)
-            tiene_descuento = precio_unitario < precio_lista - CENTAVO
-            pct = round((1 - precio_unitario / precio_lista) * 100) if tiene_descuento and precio_lista > 0 else 0
+            items.append(self._item(carrito, producto, cantidad, subtotal, precio_unitario, request))
 
-            items.append({
-                'id': producto.id,
-                'usuario': carrito.usuario_id,
-                'producto': ProductoSerializer(producto, context={'request': request}).data,
-                'cantidad': cantidad,
-                'subtotal': float(subtotal),
-                'precio_unitario': float(precio_unitario),
-                'tiene_oferta': tiene_descuento,
-                'porcentaje_descuento': pct,
-            })
-
+        # Solo la consulta que le muestra los avisos al cliente actualiza que ya los vio
+        if informar:
+            cache.set(clave_sin_stock, list(sin_stock_ahora), None)
         return items
+
+    def _item(self, carrito, producto, cantidad, subtotal, precio_unitario, request, sin_stock=False):
+        precio_lista = Decimal(producto.precio)
+        tiene_descuento = precio_unitario < precio_lista - CENTAVO
+        pct = round((1 - precio_unitario / precio_lista) * 100) if tiene_descuento and precio_lista > 0 else 0
+        return {
+            'id': producto.id,
+            'usuario': carrito.usuario_id,
+            'producto': ProductoSerializer(producto, context={'request': request}).data,
+            'cantidad': cantidad,
+            'subtotal': float(subtotal),
+            'precio_unitario': float(precio_unitario),
+            'tiene_oferta': tiene_descuento,
+            'porcentaje_descuento': pct,
+            'sin_stock': sin_stock,
+        }
 
     def list(self, request):
         carrito = self._get_carrito(request)
@@ -303,7 +318,7 @@ class CarritoViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['get'])
     def resumen(self, request):
-        items = self._get_lineas_sanitizadas(self._get_carrito(request), request)
+        items = [i for i in self._get_lineas_sanitizadas(self._get_carrito(request), request) if not i['sin_stock']]
         return Response({
             'total_items': sum(i['cantidad'] for i in items),
             'total_precio': sum(i['subtotal'] for i in items),

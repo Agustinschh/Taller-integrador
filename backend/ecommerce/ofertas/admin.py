@@ -83,7 +83,7 @@ class ComboAdmin(admin.ModelAdmin):
 
     def precio_original_display(self, obj):
         return f"${obj.precio_original_total:,.0f}"
-    precio_original_display.short_description = "Valor Catálogo"
+    precio_original_display.short_description = "Precio por separado"
 
     def ahorro_display(self, obj):
         ahorro = obj.porcentaje_ahorro

@@ -69,7 +69,8 @@ const Combos = () => {
           return prod ? { ...prod, cantidadCombo: Number(it.cantidad || 1) } : null;
         })
         .filter(Boolean);
-      const precioOriginalTotal = Number(combo.precio_original_total) || items.reduce((acc, item) => acc + Number(item.precio || 0) * (item.cantidadCombo || 1), 0);
+      // Precio de los productos por separado, con sus ofertas vigentes
+      const precioOriginalTotal = Number(combo.precio_original_total) || items.reduce((acc, item) => acc + Number(item.precio_oferta ?? item.precio ?? 0) * (item.cantidadCombo || 1), 0);
       const precioCombo = Number(combo.precio);
       const ahorroTotal = Math.max(0, precioOriginalTotal - precioCombo);
       const descuentoPorcentaje = combo.porcentaje_ahorro || (precioOriginalTotal > 0 ? Math.round((ahorroTotal / precioOriginalTotal) * 100) : 0);
@@ -416,7 +417,7 @@ const Combos = () => {
                                   {item.nombre}
                                 </p>
                                 <span className="text-[11px] text-slate-500 font-medium">
-                                  Precio individual: {formatPrice(item.precio)}
+                                  Precio individual: {formatPrice(item.precio_oferta ?? item.precio)}
                                 </span>
                               </div>
                             </div>

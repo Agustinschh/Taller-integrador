@@ -311,6 +311,15 @@ export const ordenService = {
     }
   },
 
+  // Compra del usuario que quedó sin pagar (si hay una)
+  compraPendiente: async () => {
+    const config = await getFetchConfig(true);
+    const response = await fetch(`${API_URL}/ordenes/ordenes/verificar_orden_pendiente/`, config);
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.tiene_pendiente ? data.orden : null;
+  },
+
   // Cancela una compra sin pagar: vuelven el stock y los productos al carrito
   cancelarCompraPendiente: async (ordenId) => {
     const makeRequest = async () => {

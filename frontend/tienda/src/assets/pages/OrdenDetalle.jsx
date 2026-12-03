@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -16,6 +16,24 @@ import {
 } from 'lucide-react';
 import { ordenesService } from '../../services/ordenesServices';
 import BotonesComprobante from '../components/BotonesComprobante';
+import { ordenService, mercadoPagoService } from '../../services/carritoService';
+
+// Tiempo que falta para que venza una compra pendiente, en texto ("12:05")
+const tiempoRestante = (vence, ahora) => {
+  const ms = new Date(vence).getTime() - ahora;
+  if (ms <= 0) return null;
+  const min = Math.floor(ms / 60000);
+  const seg = Math.floor((ms % 60000) / 1000);
+  return `${min}:${String(seg).padStart(2, '0')}`;
+};
+
+const abrirVentanaMP = (url) => {
+  const ancho = 520;
+  const alto = 760;
+  const izquierda = window.screenX + Math.max(0, (window.outerWidth - ancho) / 2);
+  const arriba = window.screenY + Math.max(0, (window.outerHeight - alto) / 2);
+  return window.open(url, 'mercadopago', `width=${ancho},height=${alto},left=${izquierda},top=${arriba}`);
+};
 
 export default function OrdenDetalle() {
   const { id } = useParams();
@@ -23,10 +41,94 @@ export default function OrdenDetalle() {
   const [orden, setOrden] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [ahora, setAhora] = useState(Date.now());
+  const [pagando, setPagando] = useState(false);
+  const [procesando, setProcesando] = useState(false);
+  const [errorPago, setErrorPago] = useState('');
+  const ventanaMP = useRef(null);
 
   useEffect(() => {
     cargarDetalle();
   }, [id]);
+
+  const pendiente = orden?.estado === 'pendiente';
+  const restante = pendiente && orden?.vence ? tiempoRestante(orden.vence, ahora) : null;
+
+  // Reloj de la cuenta regresiva mientras la compra está pendiente
+  useEffect(() => {
+    if (!pendiente) return undefined;
+    const reloj = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(reloj);
+  }, [pendiente]);
+
+  // Si se terminó el tiempo, se recarga: el servidor ya la canceló
+  useEffect(() => {
+    if (pendiente && orden?.vence && !restante) {
+      const t = setTimeout(cargarDetalle, 1500);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [pendiente, restante]);
+
+  // Mientras el cliente paga en la ventana de Mercado Pago, se consulta el estado
+  useEffect(() => {
+    if (!pagando || !orden?.id) return undefined;
+    const intervalo = setInterval(async () => {
+      try {
+        const r = await mercadoPagoService.verificarPago(orden.id);
+        if (r.estado_orden && r.estado_orden !== 'pendiente') {
+          clearInterval(intervalo);
+          try { ventanaMP.current?.close(); } catch { /* la ventana ya estaba cerrada */ }
+          window.focus();
+          const aprobado = r.estado_orden !== 'cancelado';
+          navigate(`/pago/${aprobado ? 'exitoso' : 'fallido'}?external_reference=${orden.id}`, {
+            state: { estadoVerificado: aprobado ? 'exitoso' : 'rechazado' },
+          });
+        } else if (ventanaMP.current && ventanaMP.current.closed) {
+          setPagando(false);
+        }
+      } catch (e) {
+        console.warn('No se pudo verificar el pago todavía', e);
+      }
+    }, 4000);
+    return () => clearInterval(intervalo);
+  }, [pagando, orden?.id, navigate]);
+
+  const pagarAhora = async () => {
+    setErrorPago('');
+    setProcesando(true);
+    try {
+      const pref = await mercadoPagoService.crearPreferencia(orden.id);
+      const url = pref.init_point || pref.sandbox_init_point;
+      ventanaMP.current = abrirVentanaMP(url);
+      if (!ventanaMP.current) {
+        window.location.href = url;
+        return;
+      }
+      setPagando(true);
+    } catch {
+      setErrorPago('No se pudo abrir Mercado Pago. Puede que la compra ya haya vencido.');
+      cargarDetalle();
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const cancelarCompra = async () => {
+    if (!window.confirm('¿Cancelar esta compra? Los productos vuelven a tu carrito.')) return;
+    setProcesando(true);
+    try {
+      const r = await ordenService.cancelarCompraPendiente(orden.id);
+      if (r.estado === 'pagado') {
+        navigate(`/pago/exitoso?external_reference=${orden.id}`, { state: { estadoVerificado: 'exitoso' } });
+        return;
+      }
+      window.location.href = '/carrito';
+    } catch {
+      setErrorPago('No se pudo cancelar la compra. Intentá de nuevo.');
+      setProcesando(false);
+    }
+  };
 
   const cargarDetalle = async () => {
     try {
@@ -205,6 +307,52 @@ export default function OrdenDetalle() {
               </CardContent>
             </Card>
 
+            {/* Compra pendiente de pago: se puede pagar o cancelar */}
+            {pendiente && (
+              <Card className="border-amber-300 bg-amber-50">
+                <CardContent className="p-5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="text-left">
+                      <h3 className="font-semibold text-amber-900 flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        Esta compra todavía no está pagada
+                      </h3>
+                      <p className="text-sm text-amber-800 mt-1">
+                        {restante
+                          ? <>Te quedan <strong>{restante}</strong> minutos para pagar. Después se cancela y los productos vuelven a tu carrito.</>
+                          : 'El tiempo para pagar terminó. Actualizando...'}
+                      </p>
+                      {pagando && (
+                        <p className="text-sm text-amber-800 mt-1">Esperando la confirmación de Mercado Pago...</p>
+                      )}
+                      {errorPago && <p className="text-sm text-red-600 mt-1">{errorPago}</p>}
+                    </div>
+                    {restante && (
+                      <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                        <Button
+                          onClick={pagarAhora}
+                          disabled={procesando || pagando}
+                          className="text-white"
+                          style={{ backgroundColor: '#283655' }}
+                        >
+                          <CreditCard className="w-4 h-4 mr-2" />
+                          {procesando ? 'Abriendo...' : 'Pagar ahora'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={cancelarCompra}
+                          disabled={procesando}
+                          className="border-red-300 text-red-700 hover:bg-red-50"
+                        >
+                          Cancelar compra
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Listado de Productos */}
             <Card className="shadow-sm border-gray-200">
               <CardHeader className="border-b border-gray-100 pb-4">
@@ -272,7 +420,7 @@ export default function OrdenDetalle() {
                   </div>
 
                   <div className="border-t border-gray-200 pt-3 flex justify-between items-center text-base">
-                    <span className="font-bold text-[#283655]">Total Pagado:</span>
+                    <span className="font-bold text-[#283655]">{pendiente ? 'Total a pagar:' : 'Total Pagado:'}</span>
                     <span className="text-xl font-extrabold text-[#283655]">
                       {formatPrice(orden.total)}
                     </span>

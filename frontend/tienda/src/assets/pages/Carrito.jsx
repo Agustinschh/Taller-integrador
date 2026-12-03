@@ -16,6 +16,7 @@ import {
   Loader2,
   AlertTriangle,
   X,
+  Clock,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
@@ -23,6 +24,7 @@ import { Input } from "../components/ui/input";
 import { useCarrito } from "../../context/CarritoContext";
 import ConfirmModal from "../components/ConfirmModal";
 import { envioService } from "../../services/envioService";
+import { ordenService } from "../../services/carritoService";
 import FormularioDireccion from "../components/FormularioDireccion";
 import { DIRECCION_VACIA, leerDireccion, guardarDireccion, validarDireccion } from "../../services/direccionEnvio";
 
@@ -45,6 +47,13 @@ export default function Carrito() {
   const [isRemoving, setIsRemoving] = useState(null);
   const [isClearing, setIsClearing] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [compraPendiente, setCompraPendiente] = useState(null);
+
+  // Si el cliente dejó una compra sin pagar, se le avisa para que la pague o la cancele
+  useEffect(() => {
+    if (!localStorage.getItem("access_token")) return;
+    ordenService.compraPendiente().then(setCompraPendiente).catch(() => {});
+  }, []);
   
   // Estados para Correo Argentino
   const [codigoPostal, setCodigoPostal] = useState(() => leerDireccion()?.codigo_postal || "");
@@ -197,8 +206,10 @@ export default function Carrito() {
     }
   };
 
+  const hayDisponibles = items.some((i) => !i.sin_stock);
+
   const handleCheckout = () => {
-    if (items.length === 0) return;
+    if (!hayDisponibles) return;
     if (metodoEntrega === "delivery") {
       const errores = validarDireccion(direccionEnvio);
       setErroresDireccion(errores);
@@ -300,6 +311,23 @@ export default function Carrito() {
       </div>
 
       <div className="display max-w-7xl mx-auto px-4 py-6 sm:py-8 p-4">
+        {compraPendiente && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
+            <Clock className="h-5 w-5 text-amber-600 shrink-0" />
+            <p className="flex-1 text-sm text-amber-900">
+              Tenés una compra sin pagar (<strong>#{compraPendiente.id}</strong>). Podés pagarla o cancelarla
+              para que los productos vuelvan al carrito.
+            </p>
+            <Button
+              onClick={() => navigate(`/orden/${compraPendiente.id}`)}
+              className="text-white shrink-0"
+              style={{ backgroundColor: "#283655" }}
+            >
+              Ver compra
+            </Button>
+          </div>
+        )}
+
         {/* Productos quitados o ajustados porque cambio el stock */}
         {avisos.length > 0 && (
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">
@@ -339,8 +367,16 @@ export default function Carrito() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
             <div className="lg:col-span-2 space-y-4">
               {items.map((item) => (
-                <Card key={item.id} className="overflow-hidden">
+                <Card key={item.id} className={`overflow-hidden ${item.sin_stock ? "border-gray-300 bg-gray-50" : ""}`}>
                   <CardContent className="p-0">
+                    {item.sin_stock && (
+                      <div className="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-700 text-sm text-left">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        <span>
+                          <strong>Sin stock.</strong> No se incluye en la compra; vas a poder comprarlo cuando vuelva a haber stock.
+                        </span>
+                      </div>
+                    )}
                     <div className="flex flex-col sm:hidden min-h-[400px]">
                       <div className="relative w-full h-68 mb-3 bg-white p-3 flex items-center justify-center">
                         <img
@@ -469,7 +505,7 @@ export default function Carrito() {
                                   )
                                 }
                                 disabled={
-                                  item.cantidad <= 1 || isUpdating[item.id]
+                                  item.sin_stock || item.cantidad <= 1 || isUpdating[item.id]
                                 }
                                 className="h-10 w-10 p-0 rounded-none hover:bg-gray-100 border-r-2 flex items-center justify-center text-gray-700 hover:text-black flex-shrink-0"
                               >
@@ -490,7 +526,7 @@ export default function Carrito() {
                                   )
                                 }
                                 disabled={
-                                  item.cantidad >= item.producto.stock ||
+                                  item.sin_stock || item.cantidad >= item.producto.stock ||
                                   isUpdating[item.id]
                                 }
                                 className="h-10 w-10 p-0 rounded-none hover:bg-gray-100 border-l-2 flex items-center justify-center text-gray-700 hover:text-black flex-shrink-0"
@@ -658,7 +694,7 @@ export default function Carrito() {
                                   )
                                 }
                                 disabled={
-                                  item.cantidad <= 1 || isUpdating[item.id]
+                                  item.sin_stock || item.cantidad <= 1 || isUpdating[item.id]
                                 }
                                 className="h-12 w-12 p-0 rounded-none hover:bg-gray-100 border-r-2 flex items-center justify-center text-gray-700 hover:text-black flex-shrink-0"
                               >
@@ -679,7 +715,7 @@ export default function Carrito() {
                                   )
                                 }
                                 disabled={
-                                  item.cantidad >= item.producto.stock ||
+                                  item.sin_stock || item.cantidad >= item.producto.stock ||
                                   isUpdating[item.id]
                                 }
                                 className="h-12 w-12 p-0 rounded-none hover:bg-gray-100 border-l-2 flex items-center justify-center text-gray-700 hover:text-black flex-shrink-0"
@@ -916,7 +952,7 @@ export default function Carrito() {
                     onClick={handleCheckout}
                     className="w-full py-3 text-white font-medium rounded-lg flex items-center justify-center gap-2 text-sm sm:text-base"
                     style={{ backgroundColor: "#4D648D" }}
-                    disabled={items.length === 0}
+                    disabled={!hayDisponibles}
                   >
                     <CreditCard className="h-4 w-4 sm:h-5 sm:w-5" />
                     Proceder al Pago
