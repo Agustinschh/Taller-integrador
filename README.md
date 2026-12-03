@@ -14,7 +14,7 @@ Tienda online para la venta de sets LEGO a nivel nacional. Proyecto integrador d
 
 - [EXPLICATIVO_SISTEMA.md](EXPLICATIVO_SISTEMA.md): cómo funciona la tienda y el panel de administración, y qué requerimiento cubre cada parte.
 - [ARQUITECTURA_TECNICA.md](ARQUITECTURA_TECNICA.md): arquitectura, módulos, endpoints de la API, seguridad y pruebas.
-- [database/README.md](database/README.md): scripts de la base de datos y cambios respecto del modelo aprobado.
+- [database/README.md](database/README.md): scripts de la base de datos.
 
 ## Tecnologías
 
