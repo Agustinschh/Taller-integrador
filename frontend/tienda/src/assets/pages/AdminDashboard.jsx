@@ -492,10 +492,11 @@ const AdminDashboard = () => {
     if (comboFileInputRef.current) comboFileInputRef.current.value = '';
   };
 
-  // Cálculos dinámicos de combo
+  // Cálculos dinámicos de combo: igual que en la tienda, el ahorro se
+  // calcula contra el precio con oferta de cada producto
   const sumaOriginalCombo = comboFormData.items.reduce((acc, item) => {
-    const prod = item.producto || productos.find(p => p.id === item.producto_id);
-    const precio = Number(prod?.precio || 0);
+    const prod = productos.find(p => p.id === (item.producto_id ?? item.producto?.id)) || item.producto;
+    const precio = Number(prod?.precio_oferta ?? prod?.precio ?? 0);
     return acc + (precio * (item.cantidad || 1));
   }, 0);
 
