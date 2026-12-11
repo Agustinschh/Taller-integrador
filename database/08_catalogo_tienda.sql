@@ -937,8 +937,7 @@ INSERT INTO combo (id_combo, nombre, descripcion, precio, imagen, imagen_url, te
   (4, 'Dúo de Ingeniería: Technic Power & Motors Pack', 'Combina sets de mecanismos motorizados y energía renovable para proyectos de alto nivel.', 19687.00, 'https://cdn.rebrickable.com/media/sets/5292-1/11657.jpg', NULL, 'Technic', TRUE, FALSE, '2026-09-20 20:15:30.216867'),
   (5, 'Pack Maestro Ninja: Spinjitzu & Mini Packs', 'Domina el arte del Spinjitzu con este super pack de combate y minifiguras Ninjago.', 31500.00, 'https://cdn.rebrickable.com/media/sets/9781534357921-1/179724.jpg', NULL, 'Ninjago', TRUE, FALSE, '2026-09-20 20:15:30.27857'),
   (6, 'Combo Pista Extrema: Aston Martin & Supercars', 'Dos íconos del automovilismo deportivo listos para la pista en un combo a precio insuperable.', 383883.00, 'https://cdn.rebrickable.com/media/sets/42240-1/174908.jpg', NULL, 'Vehículos', TRUE, FALSE, '2026-09-20 20:15:30.333746'),
-  (7, 'Bóveda de Coleccionista: Complete Series & Stars', 'Packs completos de minifiguras y sets de edición limitada para auténticos coleccionistas.', 187186.00, 'https://www.lego.com/cdn/cs/set/assets/blt9e7631ce1a646c26/75355.png', NULL, 'Colección', TRUE, TRUE, '2026-09-20 20:15:30.38576'),
-  (9, 'yoda', 'afa', 2.00, NULL, NULL, 'Star Wars', TRUE, FALSE, '2026-11-19 23:44:45.647618');
+  (7, 'Bóveda de Coleccionista: Complete Series & Stars', 'Packs completos de minifiguras y sets de edición limitada para auténticos coleccionistas.', 187186.00, 'https://www.lego.com/cdn/cs/set/assets/blt9e7631ce1a646c26/75355.png', NULL, 'Colección', TRUE, TRUE, '2026-09-20 20:15:30.38576');
 
 INSERT INTO linea_combo (id_linea_combo, id_combo, id_producto, cantidad) VALUES
   (3, 2, 11, 1),
@@ -958,9 +957,7 @@ INSERT INTO linea_combo (id_linea_combo, id_combo, id_producto, cantidad) VALUES
   (17, 6, 210, 1),
   (18, 7, 8, 1),
   (19, 7, 113, 1),
-  (20, 7, 197, 1),
-  (22, 9, 388, 1),
-  (23, 9, 264, 1);
+  (20, 7, 197, 1);
 
 UPDATE configuracion_envio SET monto_envio_gratis = 50000.00;
 
